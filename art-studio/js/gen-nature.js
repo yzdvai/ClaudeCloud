@@ -601,15 +601,18 @@ vec3 sky(vec3 rd){
   vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.34, 0., 1.), 0.75));
   float s = max(dot(rd, uSun), 0.);
   c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
-  c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
-  if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
+  if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 4. + uSeed.xy, 1.2, 0.8, uSeed.z) * smoothstep(0.02, 0.2, rd.y);
   vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20. + vec2(0.04, 0.01) * uTime;
   float cl = fbm(cuv + vec2(fbm(cuv * 0.7 + 3., 3)) * 0.9, 7);
   float cov = smoothstep(0.52 - uClouds * 0.42, 0.78 - uClouds * 0.32, cl + 0.25);
   float lit = smoothstep(-0.2, 0.35, fbm(cuv + uSun.xz * 0.35, 5) - cl * 0.6);
   vec3 cc = mix(uCloudDark * 0.8, uCloudLit * 1.1, lit * (0.25 + 0.75 * pow(s, 2.)));
   cc += uSunCol * pow(s, 12.) * 0.8 * (1. - cov * 0.5);
-  c = mix(c, cc, cov * smoothstep(0.0, 0.08, rd.y));
+  float cv = cov * smoothstep(0.0, 0.08, rd.y);
+  c = mix(c, cc, cv);
+  // the sun's disk, tinted by its colour and hidden behind thick cloud
+  float disk = smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s);
+  c += mix(uSunCol, vec3(1., 0.97, 0.9), 0.45) * disk * 2.6 * (1. - cv * 0.92);
   return c;
 }
 void main(){
@@ -651,10 +654,10 @@ void main(){
   const SEA_LOOKS = {
     'Sunset': { el: 0.03, sun: '#ff8a3d', top: '#2a3570', hor: '#ff9d6c', sea: '#0c2233', lit: '#ffb27a', dark: '#4a3150', exp: 1.15 },
     'Pink dusk': { el: 0.01, sun: '#ff7fa0', top: '#2b2e6a', hor: '#f7a6b8', sea: '#14203a', lit: '#ffc2d0', dark: '#5a3a64', exp: 1.25 },
-    'Golden morning': { el: 0.09, sun: '#ffd28a', top: '#4f7fbf', hor: '#ffe2b8', sea: '#123a4a', lit: '#fff0d6', dark: '#8a7a8a', exp: 1.05 },
+    'Golden morning': { el: 0.06, sun: '#ffb24a', top: '#335f9e', hor: '#f2a65e', sea: '#0f3344', lit: '#ffd89a', dark: '#6a5068', exp: 0.85 },
     'Tropical noon': { el: 0.5, sun: '#fff6e6', top: '#1f63c9', hor: '#a8d8f0', sea: '#0a6a7a', lit: '#ffffff', dark: '#b8c8dc', exp: 0.95 },
     'Moonlight': { el: 0.12, sun: '#d6e2ff', top: '#020613', hor: '#1c2a4a', sea: '#020812', lit: '#8a9cc0', dark: '#121a30', exp: 1.2, night: 1, size: 0.7 },
-    'Storm': { el: 0.18, sun: '#ffe2b0', top: '#2a333d', hor: '#8a949c', sea: '#16262e', lit: '#d8d0c0', dark: '#3a4450', exp: 1.05, clouds: 0.9 },
+    'Storm': { el: 0.12, sun: '#ffd6a0', top: '#1f262e', hor: '#7a8590', sea: '#121e24', lit: '#c8c0b0', dark: '#2a323c', exp: 1.05, clouds: 1 },
   };
   A.register({
     animated: true,
