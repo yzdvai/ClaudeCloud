@@ -774,3 +774,136 @@ void main(){
     },
   });
 })();
+
+/* ============================ MOON & ECLIPSE ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const MOON_FS = `
+uniform float uMode, uR, uStars, uClouds, uHalo;
+uniform vec2 uC;
+uniform vec3 uL, uCorona, uSkyTop, uSkyLow, uTint;
+uniform mat3 uSpin;
+// craters from a 3D cellular pattern on the sphere
+float craters(vec3 p, float scale, vec3 L, out float rim){
+  vec3 q = p * scale;
+  vec3 i = floor(q), fr = fract(q);
+  float shade = 0.; rim = 0.;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    vec3 g = vec3(x, y, z);
+    vec3 h = hash33(i + g + uSeed.xyz * 13.);
+    if (h.z > 0.55) continue;
+    vec3 c = g + h - fr;
+    float r = 0.18 + 0.32 * pow(h.x, 2.);
+    float d = length(c) / r;
+    if (d < 1.25) {
+      vec3 dir = normalize(-c);
+      // bowl: lit on the side away from the light, shadowed toward it
+      float bowl = smoothstep(1., 0.2, d) * dot(dir, L);
+      shade += bowl * 0.35;
+      rim += smoothstep(0.75, 1., d) * smoothstep(1.25, 1., d);
+    }
+  }
+  return shade;
+}
+vec3 moonSurface(vec3 n, vec3 L){
+  vec3 s = uSpin * n;
+  float maria = smoothstep(0.05, 0.25, fbm3(s * 1.6 + uSeed.yzw * 5., 5));
+  float grain = fbm3(s * 14., 4);
+  vec3 col = mix(vec3(0.78, 0.76, 0.72), vec3(0.38, 0.37, 0.36), maria);
+  col *= 0.88 + 0.25 * grain;
+  float rim1, rim2;
+  float c1 = craters(s, 5., uSpin * L, rim1);
+  float c2 = craters(s, 13., uSpin * L, rim2);
+  col *= 1. + c1 + c2 * 0.6;
+  col += vec3(0.08) * (rim1 + rim2 * 0.5);
+  return col * uTint;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float y01 = fc.y / uRes.y;
+  vec3 col = mix(uSkyLow, uSkyTop, smoothstep(0., 1., y01));
+  vec2 d = uv - uC;
+  float r = length(d) / uR;
+  col += starField(uv + uSeed.zw * 4., uStars * 0.45, 0.7, uSeed.x) * (uMode < 1.5 ? 0.7 : 0.55) * smoothstep(0.6, 2.5, r);
+  float ang = atan(d.y, d.x);
+  float px = pxSize() / uR;
+  if (uMode < 1.5) {
+    // solar corona: radial streamers that fade with distance
+    float str = fbm(vec2(ang * 3.2, 0.5) + uSeed.xy * 7., 5);
+    float str2 = fbm(vec2(ang * 9., r * 0.6) + uSeed.zw * 7., 4);
+    float streamers = pow(clamp(0.55 + str * 1.4 + str2 * 0.6, 0., 2.), 2.2);
+    float corona = exp(-(r - 1.) * (2.4 - streamers * 0.75)) * step(1., r);
+    float inner = exp(-(r - 1.) * 18.) * step(1., r);
+    col += uCorona * (corona * 1.0 + inner * 1.6) * uHalo;
+    // prominences: small pink flames at the limb
+    float prom = smoothstep(0.62, 0.8, fbm(vec2(ang * 14., r * 8.) + 3.3, 4)) * smoothstep(1.06, 1.0, r) * step(1., r);
+    col += vec3(1., 0.25, 0.4) * prom * 2.;
+    // the moon's disk, faintly lit by earthshine
+    if (r < 1.) {
+      vec3 n = vec3(d / uR, sqrt(max(0., 1. - r * r)));
+      vec3 m = moonSurface(n, vec3(0., 0., 1.)) * 0.012;
+      col = mix(col, m, smoothstep(1., 1. - 2. * px, r));
+    }
+    if (uMode > 0.5) { // diamond ring
+      vec2 dp = uC + uR * vec2(cos(uSeed.x * 6.28), sin(uSeed.x * 6.28)) * 1.0;
+      float dd = length(uv - dp);
+      vec2 q = uv - dp;
+      float flare = 0.006 / (dd + 0.004) + 0.0007 / (abs(q.x) + 0.0006) * exp(-abs(q.y) * 30.) * 0.4 + 0.0007 / (abs(q.y) + 0.0006) * exp(-abs(q.x) * 30.) * 0.4;
+      col += vec3(1., 0.97, 0.9) * flare * 1.4;
+    }
+  } else {
+    // moonlight halo and thin clouds
+    col += uTint * 0.25 * exp(-(r - 1.) * 2.5) * step(1., r) * uHalo;
+    col += uTint * 0.08 * exp(-(r - 1.) * 0.5) * step(1., r) * uHalo;
+    if (r < 1.) {
+      float ri = min(r, 0.985);
+      vec3 n = vec3(normalize(d) * ri, sqrt(max(0., 1. - ri * ri)));
+      vec3 m = moonSurface(n, uL);
+      float ndl = clamp(dot(n, uL), 0., 1.);
+      float dif = clamp(1.6 * ndl / (ndl + n.z + 0.05), 0., 1.15) * smoothstep(0., 0.06, ndl); // Lommel-Seeliger: no dark limb
+      vec3 lit = m * dif * 1.15 + m * 0.015; // earthshine
+      col = mix(col, lit, smoothstep(1., 1. - 2. * px, r));
+    }
+    float cl = fbm(uv * vec2(1.5, 5.) + uSeed.xy * 9., 6);
+    float clouds = smoothstep(0.05, 0.45, cl) * uClouds;
+    vec3 cc = mix(uSkyLow * 1.4, uTint * 0.6, exp(-max(r - 1., 0.) * 1.5));
+    col = mix(col, cc, clouds * 0.8);
+  }
+  col = 1. - exp(-col * 1.5);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  A.register({
+    id: 'moon', name: 'Moon & Eclipse', category: 'Space', blurb: 'A cratered moon or a total eclipse',
+    fx: { grain: 0.12, vignette: 0.25 },
+    params: [
+      P.select('mode', 'Scene', [{ value: 'auto', label: 'Surprise me' }, { value: 'full', label: 'Full moon' }, { value: 'crescent', label: 'Crescent' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'ring', label: 'Diamond ring' }], 'auto'),
+      P.range('size', 'Size', 0.1, 0.9, 0.45),
+      P.range('halo', 'Glow', 0, 2, 1),
+      P.range('clouds', 'Clouds', 0, 1, 0.3),
+      P.range('stars', 'Stars', 0, 2, 0.8),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const mode = p.mode === 'auto' ? rng.weighted([['full', 2], ['crescent', 2], ['eclipse', 1.5], ['ring', 1]]) : p.mode;
+      const modeN = { eclipse: 0, ring: 1, full: 2, crescent: 3 }[mode];
+      let L;
+      if (mode === 'full') L = [rng.range(-0.25, 0.25), rng.range(-0.2, 0.2), 1];
+      else { const a = rng.range(0, 6.28); L = [Math.cos(a), Math.sin(a) * 0.5, rng.range(-0.45, 0.35)]; }
+      const ln = Math.hypot(...L); L = L.map((v) => v / ln);
+      const ay = rng.range(0, 6.28), ax = rng.range(-0.4, 0.4);
+      const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+      const spin = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
+      const night = rng.pick([['#02040c', '#0b1530'], ['#03030a', '#141030'], ['#020608', '#0b2230'], ['#050308', '#24121c']]);
+      const tints = [[1, 0.97, 0.92], [1, 0.9, 0.78], [0.92, 0.96, 1], [1, 0.82, 0.62]];
+      const R = p.size * 0.5;
+      const cpos = [rng.range(-0.35, 0.35) * t.aspect * (1 - p.size * 0.6), rng.range(-0.15, 0.2)];
+      await t.shade(MOON_FS, {
+        uMode: modeN, uR: R, uStars: p.stars, uClouds: modeN >= 2 ? p.clouds : 0, uHalo: p.halo, uC: cpos, uL: L,
+        uCorona: f(rng.pick(['#e8f0ff', '#fff4e0', '#e0ecff'])), uSkyTop: f(night[0]), uSkyLow: f(night[1]), uTint: rng.pick(tints), uSpin: spin,
+      }, { tile: 768 });
+    },
+  });
+})();

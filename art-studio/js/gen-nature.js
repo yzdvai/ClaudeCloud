@@ -9,6 +9,7 @@
 uniform float uMode;
 uniform vec3 uSun, uSunCol, uSkyTop, uSkyHor, uFogCol;
 uniform vec3 uRock, uRock2, uGrass, uSand;
+uniform float uCloudSea;
 uniform float uSnow, uWaterH, uClouds, uHaze, uCamH, uYaw, uPitch, uRough, uExposure, uGrassAmt, uFocal;
 uniform vec2 uCamXZ;
 uniform vec3 uWaterCol;
@@ -41,12 +42,23 @@ float terrain(vec2 x, int oct){
   return h;
 }
 
+float cloudTop(vec2 x){
+  float b = fbm(x / 650. + 7.7, 4);
+  float puff = sqrt(max(fbm(x / 170. + 3.1, 4) + 0.38, 0.));
+  float small = sqrt(max(fbm(x / 55. + 9.4, 3) + 0.3, 0.));
+  return uCloudSea + 70. * b + 34. * puff + 9. * small;
+}
+float sceneH(vec2 x, int oct){
+  float h = terrain(x, oct);
+  if (uCloudSea > -900.) h = max(h, cloudTop(x));
+  return h;
+}
 float march(vec3 ro, vec3 rd, float tmax, int oct, int steps){
   float t = 1.;
   for (int i = 0; i < 400; i++){
     if (i >= steps) break;
     vec3 p = ro + rd * t;
-    float h = p.y - terrain(p.xz, oct);
+    float h = p.y - sceneH(p.xz, oct);
     if (abs(h) < 0.0012 * t || t > tmax) break;
     t += (uMode < 0.5 ? 0.42 : 0.4) * h;
   }
@@ -88,7 +100,20 @@ vec3 sky(vec3 rd){
   return c;
 }
 
+vec3 shadeCloud(vec3 pos, vec3 rd, float t){
+  float e = 0.004 * t + 1.;
+  vec3 n = normalize(vec3(cloudTop(pos.xz - vec2(e, 0.)) - cloudTop(pos.xz + vec2(e, 0.)), 1.2 * e, cloudTop(pos.xz - vec2(0., e)) - cloudTop(pos.xz + vec2(0., e))));
+  float dif = clamp(dot(n, uSun) * 0.8 + 0.25, 0., 1.);
+  float fwd = pow(max(dot(rd, uSun), 0.), 6.);
+  float dens = smoothstep(-30., 80., pos.y - uCloudSea);
+  vec3 shadow = uSkyTop * 0.5 + uFogCol * 0.35;
+  vec3 lit = uSunCol * 1.45 + 0.1;
+  vec3 col = mix(shadow * (0.7 + 0.3 * dens), lit, dif * (0.35 + 0.65 * dens));
+  col += uSunCol * fwd * 0.6;
+  return col;
+}
 vec3 shade(vec3 pos, vec3 rd, float t, bool cheap){
+  if (uCloudSea > -900. && cloudTop(pos.xz) >= terrain(pos.xz, 9) - 0.5) return shadeCloud(pos, rd, t);
   vec3 n = calcNormal(pos, t);
   float hgt = pos.y;
   float slope = n.y;
@@ -117,6 +142,7 @@ vec3 shade(vec3 pos, vec3 rd, float t, bool cheap){
   lin += (uSkyTop * amb * 0.32 + uSkyHor * amb * 0.12) * (uMode < 0.5 ? 1. : 2.4);
   lin += uSunCol * bac * 0.12 * (1. - sha * 0.5);
   vec3 col = alb * lin;
+  if (uCloudSea > -900.) { float ct = cloudTop(pos.xz); col = mix(col, uSkyTop * 0.5 + uFogCol * 0.35 + uSunCol * 0.25, smoothstep(ct + 45., ct - 5., pos.y) * 0.85); }
   // snow sparkle / specular
   if (uMode < 0.5) col += uSunCol * pow(clamp(dot(reflect(rd, n), uSun), 0., 1.), 24.) * 0.25 * sha * step(0.8, alb.b);
   return col;
@@ -139,6 +165,7 @@ void main(){
   float gh = terrain(uCamXZ, 10);
   float camY = gh + uCamH;
   if (uWaterH > -900.) camY = max(camY, uWaterH + uCamH * 0.7);
+  if (uCloudSea > -900.) camY = max(camY, uCloudSea + 70. + uCamH);
   vec3 ro = vec3(uCamXZ.x, camY, uCamXZ.y);
   vec3 fw = normalize(vec3(sin(uYaw), uPitch, cos(uYaw)));
   vec3 rt = normalize(cross(vec3(0., 1., 0.), fw));
@@ -209,7 +236,7 @@ void main(){
     params: [
       P.select('time', 'Light', timeOpts, 'auto'),
       P.select('season', 'Season', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SEASONS).map((k) => ({ value: k, label: k }))), 'auto'),
-      P.toggle('lake', 'Lake', true),
+      P.select('floor', 'Below', [{ value: 'auto', label: 'Surprise me' }, { value: 'lake', label: 'Lake' }, { value: 'clouds', label: 'Sea of clouds' }, { value: 'valley', label: 'Valley' }], 'auto'),
       P.range('height', 'Camera height', 0.1, 1, 0.35),
       P.range('rough', 'Ruggedness', 0.6, 1.4, 1),
       P.range('haze', 'Haze', 0, 2, 0.8),
@@ -221,11 +248,12 @@ void main(){
       const se = SEASONS[p.season === 'auto' ? rng.weighted([['Summer', 3], ['Autumn', 2], ['Winter', 2], ['Canyon', 1]]) : p.season];
       const yaw = rng.range(0, 6.28);
       const sunAz = yaw + rng.range(-0.9, 0.9);
+      const floor = p.floor === 'auto' ? rng.weighted([['lake', 4], ['clouds', 3], ['valley', 2]]) : (p.floor || 'lake');
       await t.shade(TERRAIN_FS, {
         uMode: 0, uSun: sunVec(tm.el, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f(se.rock), uRock2: f(se.rock2), uGrass: f(se.grass), uSand: f(se.sand), uWaterCol: f(se.water),
         uSnow: se.snow + rng.range(-40, 40), uGrassAmt: se.grassAmt,
-        uWaterH: p.lake ? rng.range(-110, -40) : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
+        uWaterH: floor === 'lake' ? rng.range(-110, -40) : -1000, uCloudSea: floor === 'clouds' ? rng.range(0, 90) : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
         uHaze: p.haze, uCamH: 10 + p.height * 120, uYaw: yaw, uPitch: rng.range(-0.06, 0.04) - p.height * 0.05,
         uRough: p.rough, uExposure: tm.exp, uCamXZ: [rng.range(-4000, 4000), rng.range(-4000, 4000)], uFocal: rng.range(1.3, 1.9),
       }, { tile: 384 });
@@ -254,7 +282,7 @@ void main(){
       await t.shade(TERRAIN_FS, {
         uMode: 1, uSun: sunVec(Math.min(tm.el, 0.22) + 0.04, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f('#7a5236'), uRock2: f('#8a6040'), uGrass: f('#6b6b3a'), uSand: f(sand), uWaterCol: f('#224'),
-        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: 12 + p.height * 70,
+        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uCloudSea: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: 12 + p.height * 70,
         uYaw: yaw, uPitch: rng.range(-0.16, -0.07), uRough: 1, uExposure: tm.exp * 0.95, uCamXZ: [rng.range(-3000, 3000), rng.range(-3000, 3000)], uFocal: rng.range(1.4, 2),
       }, { tile: 384 });
     },
