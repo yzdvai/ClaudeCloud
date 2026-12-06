@@ -206,6 +206,50 @@ void main(){
   fragColor = vec4(col + dither(fc), 1.);
 }`;
 
+  // A tiny GPU probe: terrain heights along the view of candidate cameras, packed into RGB
+  const PROBE_FS = TERRAIN_FS.slice(0, TERRAIN_FS.indexOf('void main(){')) + `
+uniform float uCand[72];
+void main(){
+  int i = int(gl_FragCoord.x);
+  int j = int(gl_FragCoord.y);
+  float dists[12] = float[12](0., 40., 80., 150., 250., 400., 650., 1000., 1600., 2500., 4000., 6000.);
+  vec2 dir = vec2(sin(uCand[i * 3 + 2]), cos(uCand[i * 3 + 2]));
+  float h = terrain(vec2(uCand[i * 3], uCand[i * 3 + 1]) + dir * dists[j], 8);
+  float v = floor(clamp((h + 800.) / 1600., 0., 1.) * 16777215.);
+  float r = floor(v / 65536.);
+  float g = floor((v - r * 65536.) / 256.);
+  float b = v - r * 65536. - g * 256.;
+  fragColor = vec4(r / 255., g / 255., b / 255., 1.);
+}`;
+  const PROBE_D = [0, 40, 80, 150, 250, 400, 650, 1000, 1600, 2500, 4000, 6000];
+  async function probeTerrain(cands, rough) {
+    const K = cands.length;
+    const c = document.createElement('canvas'); c.width = K; c.height = 12;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    const flat = new Float32Array(72);
+    cands.forEach((q, i) => { flat[i * 3] = q.x; flat[i * 3 + 1] = q.z; flat[i * 3 + 2] = q.yaw; });
+    await A.shade(x, PROBE_FS, { uMode: 0, uRough: rough, uCand: flat }, { tile: 64, cancelled: () => false, progress: () => {}, yield: async () => {} });
+    const d = x.getImageData(0, 0, K, 12).data;
+    return cands.map((q, i) => PROBE_D.map((_, j) => { const k = ((11 - j) * K + i) * 4; return ((d[k] * 65536 + d[k + 1] * 256 + d[k + 2]) / 16777215) * 1600 - 800; }));
+  }
+  /** Score a camera: open foreground, mountains on the horizon, and the lake or clouds in view when asked for. */
+  function scoreView(h, camH, floor, waterH, cloudSea) {
+    let camY = h[0] + camH;
+    if (floor === 'lake') camY = Math.max(camY, waterH + camH * 0.7);
+    if (floor === 'clouds') camY = Math.max(camY, cloudSea + 70 + camH);
+    let s = 0, far = -1;
+    for (let j = 1; j < 12; j++) {
+      const ang = Math.atan2(h[j] - camY, PROBE_D[j]);
+      if (PROBE_D[j] <= 400 && ang > 0.02) s -= (ang - 0.02) * (PROBE_D[j] <= 150 ? 80 : 40);
+      if (PROBE_D[j] >= 1000) far = Math.max(far, ang);
+    }
+    s += far > 0.01 ? Math.min(far, 0.2) * 20 : -2;
+    if (far > 0.32) s -= (far - 0.32) * 25;
+    if (floor === 'lake') { let below = 0; for (let j = 3; j <= 9; j++) if (h[j] < waterH) below++; s += below >= 1 && below <= 5 ? 2.5 : below === 0 ? -3 : 0; }
+    if (floor === 'clouds') { let below = 0, above = 0; for (let j = 4; j <= 10; j++) if (h[j] < cloudSea + 30) below++; for (let j = 7; j < 12; j++) if (h[j] > cloudSea + 60) above++; s += below >= 2 ? 2 : -2; s += above >= 1 ? 1.5 : -1; }
+    return s;
+  }
+
   const TIMES = {
     'Golden hour': { el: 0.14, sun: '#ffc98a', top: '#3f6fb0', hor: '#f3c9a0', fog: '#d6b596', exp: 1.05 },
     'Sunrise': { el: 0.06, sun: '#ffab73', top: '#4b6aa6', hor: '#ffcdb5', fog: '#e8c2b4', exp: 1.1 },
@@ -246,16 +290,28 @@ void main(){
       const { rng } = t;
       const tm = TIMES[rng.or(p.time, rng.weighted([['Golden hour', 3], ['Sunrise', 2], ['Midday', 1.5], ['Sunset', 3], ['Alpenglow', 2], ['Blue hour', 1], ['Moody', 1]]), p.time)];
       const se = SEASONS[rng.or(p.season, rng.weighted([['Summer', 3], ['Autumn', 2], ['Winter', 2], ['Canyon', 1]]), p.season)];
-      const yaw = rng.range(0, 6.28);
-      const sunAz = yaw + rng.range(-0.9, 0.9);
       const floor = rng.or(p.floor, rng.weighted([['lake', 4], ['clouds', 3], ['valley', 2]]), (p.floor || 'lake'));
+      const waterH = rng.range(-110, -40), cloudSea = rng.range(0, 90), camH = 10 + p.height * 120;
+      // try 24 camera spots and keep the one with the best view
+      const cands = [];
+      for (let i = 0; i < 24; i++) cands.push({ x: rng.range(-4000, 4000), z: rng.range(-4000, 4000), yaw: rng.range(0, 6.28) });
+      let best = cands[0];
+      try {
+        const hs = await probeTerrain(cands, p.rough);
+        let bs = -1e9;
+        hs.forEach((h, i) => { const sc = scoreView(h, camH, floor, waterH, cloudSea) + rng.random() * 0.3; if (sc > bs) { bs = sc; best = cands[i]; } });
+      } catch (e) { console.warn('terrain probe failed', e); }
+      const yaw = best.yaw;
+      // light direction: side light most often, sometimes from behind the camera, sometimes dramatic backlight
+      const lightKind = rng.weighted([['side', 4], ['front', 3], ['back', 2]]);
+      const sunAz = yaw + (lightKind === 'back' ? rng.range(-0.7, 0.7) : lightKind === 'side' ? rng.sign() * rng.range(0.9, 1.7) : Math.PI + rng.range(-0.8, 0.8));
       await t.shade(TERRAIN_FS, {
         uMode: 0, uSun: sunVec(tm.el, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f(se.rock), uRock2: f(se.rock2), uGrass: f(se.grass), uSand: f(se.sand), uWaterCol: f(se.water),
         uSnow: se.snow + rng.range(-40, 40), uGrassAmt: se.grassAmt,
-        uWaterH: floor === 'lake' ? rng.range(-110, -40) : -1000, uCloudSea: floor === 'clouds' ? rng.range(0, 90) : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
-        uHaze: p.haze, uCamH: 10 + p.height * 120, uYaw: yaw, uPitch: rng.range(-0.06, 0.04) - p.height * 0.05,
-        uRough: p.rough, uExposure: tm.exp, uCamXZ: [rng.range(-4000, 4000), rng.range(-4000, 4000)], uFocal: rng.range(1.3, 1.9),
+        uWaterH: floor === 'lake' ? waterH : -1000, uCloudSea: floor === 'clouds' ? cloudSea : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
+        uHaze: p.haze, uCamH: camH, uYaw: yaw, uPitch: rng.range(-0.06, 0.04) - p.height * 0.05,
+        uRough: p.rough, uExposure: tm.exp, uCamXZ: [best.x, best.z], uFocal: rng.range(1.3, 1.9),
       }, { tile: 384 });
     },
   });
