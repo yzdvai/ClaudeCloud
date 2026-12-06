@@ -35,8 +35,11 @@ float terrain(vec2 x, int oct){
   vec2 q = p + vec2(fbm(p * 0.12 + 3., 3), fbm(p * 0.12 + 7., 3)) * 3.;
   float d = dot(q, vec2(0.94, 0.34)) * 0.85;
   float fr = fract(d);
-  float tri = fr < 0.7 ? fr / 0.7 : (1. - fr) / 0.3;
-  tri = pow(tri, 1.25);
+  // gentle windward slope and steep slip face, joined by a slightly rounded crest
+  float wa = fr / 0.7, wb = (1. - fr) / 0.3, kk = 0.09;
+  float hh = clamp(0.5 + 0.5 * (wb - wa) / kk, 0., 1.);
+  float tri = mix(wb, wa, hh) - kk * hh * (1. - hh);
+  tri = pow(max(tri, 0.), 1.25);
   float h = tri * 20. * (0.75 + 0.5 * fbm(p * 0.2 + 9., 2)) + base * 18.;
   if (oct > 6) h += sin(dot(p, vec2(38., 12.)) + gnoise(p * 3.) * 4.) * 0.07;
   return h;
