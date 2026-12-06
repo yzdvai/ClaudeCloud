@@ -307,10 +307,16 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     GL.progs.set(frag, entry);
     return entry;
   }
-  function setUniform(gl, entry, name, v) {
+  function setUniform(gl, entry, name, v, texUnits) {
     let loc = entry.locs.get(name);
     if (loc === undefined) { loc = gl.getUniformLocation(entry.pr, name); entry.locs.set(name, loc); }
     if (loc === null) return;
+    if (v && v.tex) { // a texture uploaded for this shade call
+      const unit = texUnits.indexOf(v.tex);
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex);
+      gl.uniform1i(loc, unit);
+      return;
+    }
     if (typeof v === 'number') gl.uniform1f(loc, v);
     else if (typeof v === 'boolean') gl.uniform1f(loc, v ? 1 : 0);
     else if (v.length === 2) gl.uniform2fv(loc, v);
@@ -328,6 +334,25 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     const nx = Math.ceil(W / tile), ny = Math.ceil(H / tile);
     const total = nx * ny;
     let done = 0;
+    // canvases passed as uniforms become textures (sampled with v = 0 at the bottom, like gl_FragCoord)
+    const texUnits = [], u2 = {};
+    for (const k in uniforms) {
+      const v = uniforms[k];
+      if (v && (v instanceof HTMLCanvasElement || (window.ImageBitmap && v instanceof ImageBitmap))) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        texUnits.push(tex); u2[k] = { tex };
+      } else u2[k] = v;
+    }
+    uniforms = u2;
+    try {
     for (let ty = 0; ty < ny; ty++) {
       for (let tx = 0; tx < nx; tx++) {
         if (job.cancelled()) return;
@@ -341,7 +366,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         setUniform(gl, entry, 'uRes', [W, H]);
         setUniform(gl, entry, 'uOff', [x0, H - y0 - th]);
-        for (const k in uniforms) setUniform(gl, entry, k, uniforms[k]);
+        for (const k in uniforms) setUniform(gl, entry, k, uniforms[k], texUnits);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         ctx.save();
         ctx.globalCompositeOperation = job.composite || 'source-over';
@@ -351,6 +376,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
         if (total > 1) { job.progress(done / total); await job.yield(); }
       }
     }
+    } finally { for (const tex of texUnits) gl.deleteTexture(tex); }
   };
 
   /* ---------- 2D drawing helpers ---------- */

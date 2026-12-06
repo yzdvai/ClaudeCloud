@@ -439,3 +439,118 @@
     },
   });
 })();
+
+/* ============================ RAINY WINDOW ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P;
+  const RAIN_FS = `
+uniform sampler2D uSharp, uBlur;
+uniform float uDensity, uFog, uSize, uTrails;
+uniform vec3 uFogCol;
+// one layer of static droplets: xy = position inside the drop (-1..1), z = coverage, w = drop radius
+vec4 dropLayer(vec2 uv, float cell, float seed, float chance){
+  vec2 g = uv / cell;
+  vec2 id = floor(g);
+  vec4 best = vec4(0.);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    vec2 c = id + vec2(x, y);
+    vec3 h = hash32(c + seed * 31.7);
+    if (h.z > chance) continue;
+    vec2 ctr = (c + 0.2 + 0.6 * h.xy) * cell;
+    float r = cell * mix(0.08, 0.38, pow(hash12(c * 1.37 + seed), 2.)) * uSize;
+    vec2 d = (uv - ctr) / r;
+    d.y *= 0.92 + 0.1 * h.x;
+    float l = length(d);
+    if (l < 1.) {
+      float m = smoothstep(1., 1. - min(0.5, 2.5 / (r * uRes.y)), l);
+      if (m > best.z) best = vec4(d, m, r);
+    }
+  }
+  return best;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  vec2 tc = fc / uRes;
+  // running drops leave clear trails down the glass
+  float trail = 0.;
+  vec4 run = vec4(0.);
+  float cols = 14.;
+  float cx = uv.x * cols;
+  float ci = floor(cx);
+  float ch = hash12(vec2(ci, uSeed.x * 50.));
+  if (ch < uTrails) {
+    float wob = sin(uv.y * 18. + ch * 40.) * 0.08 + gnoise(vec2(uv.y * 6., ci)) * 0.12;
+    float xx = fract(cx) - 0.5 - wob;
+    float dropY = mix(-0.5, 0.5, hash12(vec2(ci, 7.3 + uSeed.y * 9.)));
+    float tw = 0.1 + 0.08 * ch;
+    trail = smoothstep(tw, tw * 0.4, abs(xx)) * step(dropY, uv.y) * smoothstep(dropY + 0.9, dropY, uv.y);
+    float R = 0.018 * uSize * (0.8 + 0.6 * ch);
+    vec2 dd = vec2(xx / cols, (uv.y - dropY) * 0.8) / R;
+    float l = length(dd);
+    if (l < 1.) run = vec4(dd, smoothstep(1., 0.85, l), R);
+  }
+  vec4 big = dropLayer(uv, 0.07, 1. + uSeed.z, 0.35 * uDensity);
+  vec4 small = dropLayer(uv, 0.022, 2. + uSeed.w, 0.75 * uDensity);
+  vec4 tiny = dropLayer(uv, 0.009, 3. + uSeed.x, 0.6 * uDensity);
+  small.z *= 1. - trail * 0.85; tiny.z *= 1. - trail;
+  vec4 drop = run.z > 0. ? run : (big.z > 0. ? big : (small.z > 0. ? small : tiny));
+  // misted glass outside the drops, clearer in the trails
+  vec3 bg = texture(uBlur, tc).rgb;
+  float fog = uFog * (1. - trail * 0.7);
+  bg = mix(bg, uFogCol + bg * 0.6, fog * 0.35);
+  vec3 col = bg;
+  if (drop.z > 0.) {
+    vec2 d = drop.xy;
+    float l = length(d);
+    // a drop is a tiny lens: it shows a wider, upside-down view of the scene
+    vec2 off = -d * (0.035 + drop.w * 2.5) * vec2(uRes.y / uRes.x, 1.);
+    off.y -= 0.02 * drop.w * 20.;
+    vec3 inside = texture(uSharp, clamp(tc + off, 0.001, 0.999)).rgb * 1.12 + 0.015;
+    float rim = smoothstep(0.55, 1., l);
+    inside *= 1. - rim * 0.55;
+    // light gathers at the lower edge; a small glint near the top
+    inside += bg * smoothstep(0.6, 0.95, l) * smoothstep(0.2, -0.6, d.y) * 0.6;
+    float glint = smoothstep(0.22, 0.05, length(d - vec2(-0.32, 0.42)));
+    inside += vec3(glint) * 0.35;
+    col = mix(col, inside, drop.z);
+  }
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  function blurCopy(src, k) {
+    let cur = src;
+    const steps = [];
+    let w = src.width, h = src.height;
+    while (w > src.width / k) { w = Math.max(4, Math.round(w / 2)); h = Math.max(4, Math.round(h / 2)); steps.push([w, h]); }
+    for (const [sw, sh] of steps) { const c = document.createElement('canvas'); c.width = sw; c.height = sh; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, sw, sh); cur = c; }
+    const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+    const ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high';
+    // come back up in two stages for a smoother blur
+    const mid = document.createElement('canvas'); mid.width = Math.max(4, Math.round(src.width / (k / 4))); mid.height = Math.max(4, Math.round(src.height / (k / 4)));
+    mid.getContext('2d').drawImage(cur, 0, 0, mid.width, mid.height);
+    ox.drawImage(mid, 0, 0, out.width, out.height);
+    return out;
+  }
+  A.register({
+    id: 'rain', name: 'Rainy Window', category: 'Abstract', blurb: 'Raindrops on glass over glowing lights',
+    fx: { grain: 0.12, vignette: 0.3, glow: 0.35 },
+    params: [
+      P.select('scene', 'Behind the glass', [{ value: 'auto', label: 'Surprise me' }, { value: 'city', label: 'City lights' }, { value: 'bokeh', label: 'Bokeh' }, { value: 'layers', label: 'Mountains' }, { value: 'forest', label: 'Forest' }, { value: 'ocean', label: 'Sea' }], 'auto'),
+      P.range('density', 'Raindrops', 0.2, 1.4, 0.85),
+      P.range('size', 'Drop size', 0.5, 1.8, 1),
+      P.range('fog', 'Mist', 0, 1.5, 0.7),
+      P.range('trails', 'Trails', 0, 0.8, 0.35),
+      P.range('blur', 'Blur', 6, 40, 18, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const scene = p.scene === 'auto' ? rng.weighted([['city', 3], ['bokeh', 2], ['layers', 1], ['forest', 1], ['ocean', 1]]) : p.scene;
+      const sharp = await A.render({ gen: A.byId(scene), seed: t.seed + '-behind', params: {}, fx: {}, w: t.w, h: t.h, isCancelled: t.job.cancelled });
+      if (!sharp) return;
+      const blur = blurCopy(sharp, p.blur * (t.u / 900) + 4);
+      const fogCol = scene === 'city' || scene === 'bokeh' ? [0.16, 0.18, 0.24] : [0.75, 0.78, 0.82];
+      await t.shade(RAIN_FS, { uSharp: sharp, uBlur: blur, uDensity: p.density, uFog: p.fog, uSize: p.size, uTrails: p.trails, uFogCol: fogCol });
+    },
+  });
+})();
