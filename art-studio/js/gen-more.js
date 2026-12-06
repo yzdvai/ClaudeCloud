@@ -395,3 +395,136 @@ void main(){
     },
   });
 })();
+
+/* ============================ WINTER CABIN ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const hex = C.hex;
+  const WINTER = {
+    'Moonlit': { sky: ['#050b1f', '#14254f', '#3b5a8f'], snow: '#dfe9f7', shade: '#7f97c2', tree: '#0f1d2e', glow: '#ffb35c', moon: true },
+    'Twilight': { sky: ['#1b1f4a', '#6a4f8a', '#f0a38a'], snow: '#f3e9f2', shade: '#9a8ab8', tree: '#1d1a33', glow: '#ffbf6a', moon: false },
+    'Aurora night': { sky: ['#020812', '#0a2430', '#145050'], snow: '#dff2f2', shade: '#6f9aa8', tree: '#071a1c', glow: '#ffb35c', moon: false, aurora: true },
+    'Snowy day': { sky: ['#9fb8d6', '#cfdced', '#eef3f8'], snow: '#ffffff', shade: '#b8c8de', tree: '#2a3b3a', glow: '#ffd28a', moon: false, day: true },
+  };
+  function snowyPine(ctx, x, y, h, tree, snow) {
+    const w = h * 0.36;
+    const tiers = 5;
+    for (let i = 0; i < tiers; i++) {
+      const k0 = i / tiers, k1 = (i + 1.25) / tiers;
+      const top = y - h + h * k0 * 0.85, bot = y - h + h * Math.min(1, k1) * 0.85;
+      const half = w * (0.25 + 0.75 * (i + 1) / tiers) / 2;
+      ctx.fillStyle = tree;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, bot); ctx.lineTo(x - half, bot); ctx.closePath(); ctx.fill();
+      // snow resting on each tier
+      ctx.fillStyle = snow;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half * 0.55, top + (bot - top) * 0.55); ctx.quadraticCurveTo(x, top + (bot - top) * 0.75, x - half * 0.55, top + (bot - top) * 0.55); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, bot - (bot - top) * 0.04, half * 0.95, (bot - top) * 0.09, 0, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = tree; ctx.fillRect(x - w * 0.05, y - h * 0.15, w * 0.1, h * 0.15);
+  }
+  A.register({
+    id: 'cabin', name: 'Winter Cabin', category: 'Nature', blurb: 'A warm light in the snowy woods',
+    fx: { grain: 0.15, vignette: 0.3, glow: 0.3 },
+    params: [
+      P.select('look', 'Time', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(WINTER).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('snow', 'Falling snow', 0, 2, 1),
+      P.range('trees', 'Trees', 0.3, 1.6, 1),
+      P.toggle('cabin', 'Cabin', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = WINTER[rng.or(p.look, rng.pick(Object.keys(WINTER)), p.look)];
+      const sky = lk.sky.map(hex), snowC = hex(lk.snow), shade = hex(lk.shade), treeC = C.rgba(hex(lk.tree)), glow = hex(lk.glow);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h * 0.75, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, h);
+      if (!lk.day) for (let i = 0; i < 350 * t.aspect; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${rng.range(0.2, 0.9)})`;
+        ctx.beginPath(); ctx.arc(rng.random() * w, Math.pow(rng.random(), 1.5) * h * 0.6, u * 0.0008 * (0.5 + Math.pow(rng.random(), 5) * 2.5), 0, TAU); ctx.fill();
+      }
+      if (lk.aurora) {
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 160; i++) {
+          const x = (i / 160) * w, top = h * (0.12 + 0.12 * noise.n2(i * 0.03, 1.7)), len = h * (0.18 + 0.15 * noise.n2(i * 0.05, 4.2) + 0.1);
+          const g = ctx.createLinearGradient(0, top, 0, top + len);
+          g.addColorStop(0, 'rgba(150,80,255,0)'); g.addColorStop(0.6, 'rgba(60,255,170,0.10)'); g.addColorStop(1, 'rgba(60,255,170,0)');
+          ctx.fillStyle = g; ctx.fillRect(x, top, w / 160 + 1, len);
+        }
+        ctx.restore();
+      }
+      if (lk.moon) {
+        const mx = w * rng.range(0.15, 0.85), my = h * rng.range(0.12, 0.25), mr = u * 0.045;
+        const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 7); mg.addColorStop(0, 'rgba(220,230,255,0.3)'); mg.addColorStop(1, 'rgba(220,230,255,0)');
+        ctx.fillStyle = mg; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#f4f2e8'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+      }
+      // snowy hills, far to near, each followed by a row of snowy pines
+      const layers = 4;
+      const cabinLayer = 2;
+      let cabinSpot = null;
+      for (let L = 0; L < layers; L++) {
+        const k = L / (layers - 1);
+        const base = h * (0.55 + 0.32 * k);
+        const amp = u * (0.05 + 0.04 * k);
+        const pts = [];
+        for (let i = 0; i <= 120; i++) { const x = (i / 120) * w; pts.push([x, base - amp * (0.5 + noise.fbm2(x / u * (1.2 - k * 0.5) + L * 7.1, L, 3))]); }
+        const hillCol = C.lerp(C.lerp(sky[2], shade, 0.6), snowC, 0.35 + 0.65 * k);
+        const g = ctx.createLinearGradient(0, base - amp, 0, h);
+        g.addColorStop(0, C.rgba(hillCol)); g.addColorStop(1, C.rgba(C.lerp(hillCol, shade, 0.35)));
+        // trees behind the ridge line
+        const tcol = C.rgba(C.lerp(hex(lk.tree), sky[2], 0.55 * (1 - k)));
+        const scol = C.rgba(C.lerp(snowC, sky[2], 0.4 * (1 - k)));
+        const cnt = Math.round((10 + 26 * (1 - k)) * t.aspect * p.trees);
+        for (let i = 0; i < cnt; i++) {
+          const idx = rng.int(0, 120); const [x, y] = pts[idx];
+          if (cabinSpot && L >= cabinLayer && Math.abs(x - cabinSpot[0]) < u * (0.12 + 0.06 * (L - cabinLayer))) continue;
+          snowyPine(ctx, x, y + amp * 0.15, u * (0.06 + 0.12 * k) * rng.range(0.7, 1.3), tcol, scol);
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        if (L === cabinLayer && p.cabin) {
+          const idx = rng.int(30, 90);
+          const [cx, cy] = pts[idx];
+          cabinSpot = [cx, cy];
+          const cw = u * 0.16, ch = cw * 0.55;
+          const by = cy + amp * 0.35;
+          // warm light spilling onto the snow
+          const lg = ctx.createRadialGradient(cx, by, 0, cx, by, cw * 1.6);
+          lg.addColorStop(0, C.rgba(glow, 0.35)); lg.addColorStop(1, C.rgba(glow, 0));
+          ctx.fillStyle = lg; ctx.fillRect(cx - cw * 2, by - cw * 2, cw * 4, cw * 4);
+          // walls and roof
+          ctx.fillStyle = C.rgba(C.lerp(hex(lk.tree), [60, 35, 25], 0.5));
+          ctx.fillRect(cx - cw / 2, by - ch, cw, ch);
+          ctx.fillStyle = scol;
+          ctx.beginPath(); ctx.moveTo(cx - cw * 0.62, by - ch); ctx.lineTo(cx, by - ch - cw * 0.42); ctx.lineTo(cx + cw * 0.62, by - ch); ctx.closePath(); ctx.fill();
+          // chimney and smoke
+          ctx.fillStyle = C.rgba(C.lerp(hex(lk.tree), [60, 35, 25], 0.5));
+          ctx.fillRect(cx + cw * 0.18, by - ch - cw * 0.38, cw * 0.09, cw * 0.2);
+          for (let s = 0; s < 9; s++) {
+            const sx = cx + cw * 0.22 + Math.sin(s * 0.8) * cw * 0.08 * s * 0.4 + s * cw * 0.05, sy = by - ch - cw * 0.45 - s * cw * 0.12;
+            ctx.fillStyle = `rgba(220,225,235,${0.18 - s * 0.017})`; ctx.beginPath(); ctx.arc(sx, sy, cw * (0.05 + s * 0.02), 0, TAU); ctx.fill();
+          }
+          // glowing windows and door
+          ctx.fillStyle = C.rgba(glow);
+          const ww = cw * 0.16;
+          ctx.fillRect(cx - cw * 0.36, by - ch * 0.7, ww, ww); ctx.fillRect(cx + cw * 0.2, by - ch * 0.7, ww, ww);
+          ctx.fillRect(cx - cw * 0.06, by - ch * 0.62, cw * 0.14, ch * 0.62);
+          // snow piled at the front
+          ctx.fillStyle = C.rgba(snowC);
+          ctx.beginPath(); ctx.ellipse(cx, by + ch * 0.05, cw * 0.75, ch * 0.12, 0, 0, TAU); ctx.fill();
+        }
+        await t.job.yield();
+      }
+      // falling snow: small far flakes and a few large, soft near ones
+      const nf = Math.round(700 * p.snow * t.aspect);
+      for (let i = 0; i < nf; i++) {
+        const near = rng.chance(0.06);
+        const r = near ? u * rng.range(0.006, 0.014) : u * rng.range(0.0012, 0.004);
+        const x = rng.random() * w, y = rng.random() * h;
+        if (near) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; }
+        else ctx.fillStyle = `rgba(255,255,255,${rng.range(0.4, 0.9)})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
+    },
+  });
+})();

@@ -1835,8 +1835,11 @@ float terrain(vec2 x, int oct){
   vec2 q = p + vec2(fbm(p * 0.12 + 3., 3), fbm(p * 0.12 + 7., 3)) * 3.;
   float d = dot(q, vec2(0.94, 0.34)) * 0.85;
   float fr = fract(d);
-  float tri = fr < 0.7 ? fr / 0.7 : (1. - fr) / 0.3;
-  tri = pow(tri, 1.25);
+  // gentle windward slope and steep slip face, joined by a slightly rounded crest
+  float wa = fr / 0.7, wb = (1. - fr) / 0.3, kk = 0.09;
+  float hh = clamp(0.5 + 0.5 * (wb - wa) / kk, 0., 1.);
+  float tri = mix(wb, wa, hh) - kk * hh * (1. - hh);
+  tri = pow(max(tri, 0.), 1.25);
   float h = tri * 20. * (0.75 + 0.5 * fbm(p * 0.2 + 9., 2)) + base * 18.;
   if (oct > 6) h += sin(dot(p, vec2(38., 12.)) + gnoise(p * 3.) * 4.) * 0.07;
   return h;
@@ -2401,15 +2404,18 @@ vec3 sky(vec3 rd){
   vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.34, 0., 1.), 0.75));
   float s = max(dot(rd, uSun), 0.);
   c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
-  c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
-  if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
+  if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 4. + uSeed.xy, 1.2, 0.8, uSeed.z) * smoothstep(0.02, 0.2, rd.y);
   vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20. + vec2(0.04, 0.01) * uTime;
   float cl = fbm(cuv + vec2(fbm(cuv * 0.7 + 3., 3)) * 0.9, 7);
   float cov = smoothstep(0.52 - uClouds * 0.42, 0.78 - uClouds * 0.32, cl + 0.25);
   float lit = smoothstep(-0.2, 0.35, fbm(cuv + uSun.xz * 0.35, 5) - cl * 0.6);
   vec3 cc = mix(uCloudDark * 0.8, uCloudLit * 1.1, lit * (0.25 + 0.75 * pow(s, 2.)));
   cc += uSunCol * pow(s, 12.) * 0.8 * (1. - cov * 0.5);
-  c = mix(c, cc, cov * smoothstep(0.0, 0.08, rd.y));
+  float cv = cov * smoothstep(0.0, 0.08, rd.y);
+  c = mix(c, cc, cv);
+  // the sun's disk, tinted by its colour and hidden behind thick cloud
+  float disk = smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s);
+  c += mix(uSunCol, vec3(1., 0.97, 0.9), 0.45) * disk * 2.6 * (1. - cv * 0.92);
   return c;
 }
 void main(){
@@ -2451,10 +2457,10 @@ void main(){
   const SEA_LOOKS = {
     'Sunset': { el: 0.03, sun: '#ff8a3d', top: '#2a3570', hor: '#ff9d6c', sea: '#0c2233', lit: '#ffb27a', dark: '#4a3150', exp: 1.15 },
     'Pink dusk': { el: 0.01, sun: '#ff7fa0', top: '#2b2e6a', hor: '#f7a6b8', sea: '#14203a', lit: '#ffc2d0', dark: '#5a3a64', exp: 1.25 },
-    'Golden morning': { el: 0.09, sun: '#ffd28a', top: '#4f7fbf', hor: '#ffe2b8', sea: '#123a4a', lit: '#fff0d6', dark: '#8a7a8a', exp: 1.05 },
+    'Golden morning': { el: 0.06, sun: '#ffb24a', top: '#335f9e', hor: '#f2a65e', sea: '#0f3344', lit: '#ffd89a', dark: '#6a5068', exp: 0.85 },
     'Tropical noon': { el: 0.5, sun: '#fff6e6', top: '#1f63c9', hor: '#a8d8f0', sea: '#0a6a7a', lit: '#ffffff', dark: '#b8c8dc', exp: 0.95 },
     'Moonlight': { el: 0.12, sun: '#d6e2ff', top: '#020613', hor: '#1c2a4a', sea: '#020812', lit: '#8a9cc0', dark: '#121a30', exp: 1.2, night: 1, size: 0.7 },
-    'Storm': { el: 0.18, sun: '#ffe2b0', top: '#2a333d', hor: '#8a949c', sea: '#16262e', lit: '#d8d0c0', dark: '#3a4450', exp: 1.05, clouds: 0.9 },
+    'Storm': { el: 0.12, sun: '#ffd6a0', top: '#1f262e', hor: '#7a8590', sea: '#121e24', lit: '#c8c0b0', dark: '#2a323c', exp: 1.05, clouds: 1 },
   };
   A.register({
     animated: true,
@@ -4575,7 +4581,7 @@ void main(){
   for (int L = 0; L < 3; L++){
     float fl = float(L);
     float N = 260. + fl * 220.;
-    float sector = floor((a / TAU + 0.5) * N);
+    float sector = mod(floor((a / TAU + 0.5) * N), N);   // wraps cleanly where the angle wraps
     vec3 h = hash32(vec2(sector, fl * 17. + uSeed.x * 40.));
     if (h.x > uDensity) continue;
     float start = 0.05 + fract(h.y + uTime * uSpeed * (0.15 + 0.3 * h.z)) * 0.9;
@@ -4724,6 +4730,139 @@ void main(){
         uB0: blobs[0], uB1: blobs[1], uB2: blobs[2], uB3: blobs[3], uB4: blobs[4], uB5: blobs[5], uN: p.count, uSmooth: p.blend, uWobble: p.wobble,
         uMat: { chrome: 0, pearl: 1, glass: 2, clay: 3 }[mat], uBgA: f(lk.a), uBgB: f(lk.b), uTint: f(lk.tint), uTint2: f(lk.tint2),
       }, { tile: 512 });
+    },
+  });
+})();
+
+/* ============================ WINTER CABIN ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const hex = C.hex;
+  const WINTER = {
+    'Moonlit': { sky: ['#050b1f', '#14254f', '#3b5a8f'], snow: '#dfe9f7', shade: '#7f97c2', tree: '#0f1d2e', glow: '#ffb35c', moon: true },
+    'Twilight': { sky: ['#1b1f4a', '#6a4f8a', '#f0a38a'], snow: '#f3e9f2', shade: '#9a8ab8', tree: '#1d1a33', glow: '#ffbf6a', moon: false },
+    'Aurora night': { sky: ['#020812', '#0a2430', '#145050'], snow: '#dff2f2', shade: '#6f9aa8', tree: '#071a1c', glow: '#ffb35c', moon: false, aurora: true },
+    'Snowy day': { sky: ['#9fb8d6', '#cfdced', '#eef3f8'], snow: '#ffffff', shade: '#b8c8de', tree: '#2a3b3a', glow: '#ffd28a', moon: false, day: true },
+  };
+  function snowyPine(ctx, x, y, h, tree, snow) {
+    const w = h * 0.36;
+    const tiers = 5;
+    for (let i = 0; i < tiers; i++) {
+      const k0 = i / tiers, k1 = (i + 1.25) / tiers;
+      const top = y - h + h * k0 * 0.85, bot = y - h + h * Math.min(1, k1) * 0.85;
+      const half = w * (0.25 + 0.75 * (i + 1) / tiers) / 2;
+      ctx.fillStyle = tree;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, bot); ctx.lineTo(x - half, bot); ctx.closePath(); ctx.fill();
+      // snow resting on each tier
+      ctx.fillStyle = snow;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half * 0.55, top + (bot - top) * 0.55); ctx.quadraticCurveTo(x, top + (bot - top) * 0.75, x - half * 0.55, top + (bot - top) * 0.55); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, bot - (bot - top) * 0.04, half * 0.95, (bot - top) * 0.09, 0, 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = tree; ctx.fillRect(x - w * 0.05, y - h * 0.15, w * 0.1, h * 0.15);
+  }
+  A.register({
+    id: 'cabin', name: 'Winter Cabin', category: 'Nature', blurb: 'A warm light in the snowy woods',
+    fx: { grain: 0.15, vignette: 0.3, glow: 0.3 },
+    params: [
+      P.select('look', 'Time', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(WINTER).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('snow', 'Falling snow', 0, 2, 1),
+      P.range('trees', 'Trees', 0.3, 1.6, 1),
+      P.toggle('cabin', 'Cabin', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = WINTER[rng.or(p.look, rng.pick(Object.keys(WINTER)), p.look)];
+      const sky = lk.sky.map(hex), snowC = hex(lk.snow), shade = hex(lk.shade), treeC = C.rgba(hex(lk.tree)), glow = hex(lk.glow);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h * 0.75, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, h);
+      if (!lk.day) for (let i = 0; i < 350 * t.aspect; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${rng.range(0.2, 0.9)})`;
+        ctx.beginPath(); ctx.arc(rng.random() * w, Math.pow(rng.random(), 1.5) * h * 0.6, u * 0.0008 * (0.5 + Math.pow(rng.random(), 5) * 2.5), 0, TAU); ctx.fill();
+      }
+      if (lk.aurora) {
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 160; i++) {
+          const x = (i / 160) * w, top = h * (0.12 + 0.12 * noise.n2(i * 0.03, 1.7)), len = h * (0.18 + 0.15 * noise.n2(i * 0.05, 4.2) + 0.1);
+          const g = ctx.createLinearGradient(0, top, 0, top + len);
+          g.addColorStop(0, 'rgba(150,80,255,0)'); g.addColorStop(0.6, 'rgba(60,255,170,0.10)'); g.addColorStop(1, 'rgba(60,255,170,0)');
+          ctx.fillStyle = g; ctx.fillRect(x, top, w / 160 + 1, len);
+        }
+        ctx.restore();
+      }
+      if (lk.moon) {
+        const mx = w * rng.range(0.15, 0.85), my = h * rng.range(0.12, 0.25), mr = u * 0.045;
+        const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 7); mg.addColorStop(0, 'rgba(220,230,255,0.3)'); mg.addColorStop(1, 'rgba(220,230,255,0)');
+        ctx.fillStyle = mg; ctx.fillRect(0, 0, w, h); ctx.fillStyle = '#f4f2e8'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+      }
+      // snowy hills, far to near, each followed by a row of snowy pines
+      const layers = 4;
+      const cabinLayer = 2;
+      let cabinSpot = null;
+      for (let L = 0; L < layers; L++) {
+        const k = L / (layers - 1);
+        const base = h * (0.55 + 0.32 * k);
+        const amp = u * (0.05 + 0.04 * k);
+        const pts = [];
+        for (let i = 0; i <= 120; i++) { const x = (i / 120) * w; pts.push([x, base - amp * (0.5 + noise.fbm2(x / u * (1.2 - k * 0.5) + L * 7.1, L, 3))]); }
+        const hillCol = C.lerp(C.lerp(sky[2], shade, 0.6), snowC, 0.35 + 0.65 * k);
+        const g = ctx.createLinearGradient(0, base - amp, 0, h);
+        g.addColorStop(0, C.rgba(hillCol)); g.addColorStop(1, C.rgba(C.lerp(hillCol, shade, 0.35)));
+        // trees behind the ridge line
+        const tcol = C.rgba(C.lerp(hex(lk.tree), sky[2], 0.55 * (1 - k)));
+        const scol = C.rgba(C.lerp(snowC, sky[2], 0.4 * (1 - k)));
+        const cnt = Math.round((10 + 26 * (1 - k)) * t.aspect * p.trees);
+        for (let i = 0; i < cnt; i++) {
+          const idx = rng.int(0, 120); const [x, y] = pts[idx];
+          if (cabinSpot && L >= cabinLayer && Math.abs(x - cabinSpot[0]) < u * (0.12 + 0.06 * (L - cabinLayer))) continue;
+          snowyPine(ctx, x, y + amp * 0.15, u * (0.06 + 0.12 * k) * rng.range(0.7, 1.3), tcol, scol);
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        if (L === cabinLayer && p.cabin) {
+          const idx = rng.int(30, 90);
+          const [cx, cy] = pts[idx];
+          cabinSpot = [cx, cy];
+          const cw = u * 0.16, ch = cw * 0.55;
+          const by = cy + amp * 0.35;
+          // warm light spilling onto the snow
+          const lg = ctx.createRadialGradient(cx, by, 0, cx, by, cw * 1.6);
+          lg.addColorStop(0, C.rgba(glow, 0.35)); lg.addColorStop(1, C.rgba(glow, 0));
+          ctx.fillStyle = lg; ctx.fillRect(cx - cw * 2, by - cw * 2, cw * 4, cw * 4);
+          // walls and roof
+          ctx.fillStyle = C.rgba(C.lerp(hex(lk.tree), [60, 35, 25], 0.5));
+          ctx.fillRect(cx - cw / 2, by - ch, cw, ch);
+          ctx.fillStyle = scol;
+          ctx.beginPath(); ctx.moveTo(cx - cw * 0.62, by - ch); ctx.lineTo(cx, by - ch - cw * 0.42); ctx.lineTo(cx + cw * 0.62, by - ch); ctx.closePath(); ctx.fill();
+          // chimney and smoke
+          ctx.fillStyle = C.rgba(C.lerp(hex(lk.tree), [60, 35, 25], 0.5));
+          ctx.fillRect(cx + cw * 0.18, by - ch - cw * 0.38, cw * 0.09, cw * 0.2);
+          for (let s = 0; s < 9; s++) {
+            const sx = cx + cw * 0.22 + Math.sin(s * 0.8) * cw * 0.08 * s * 0.4 + s * cw * 0.05, sy = by - ch - cw * 0.45 - s * cw * 0.12;
+            ctx.fillStyle = `rgba(220,225,235,${0.18 - s * 0.017})`; ctx.beginPath(); ctx.arc(sx, sy, cw * (0.05 + s * 0.02), 0, TAU); ctx.fill();
+          }
+          // glowing windows and door
+          ctx.fillStyle = C.rgba(glow);
+          const ww = cw * 0.16;
+          ctx.fillRect(cx - cw * 0.36, by - ch * 0.7, ww, ww); ctx.fillRect(cx + cw * 0.2, by - ch * 0.7, ww, ww);
+          ctx.fillRect(cx - cw * 0.06, by - ch * 0.62, cw * 0.14, ch * 0.62);
+          // snow piled at the front
+          ctx.fillStyle = C.rgba(snowC);
+          ctx.beginPath(); ctx.ellipse(cx, by + ch * 0.05, cw * 0.75, ch * 0.12, 0, 0, TAU); ctx.fill();
+        }
+        await t.job.yield();
+      }
+      // falling snow: small far flakes and a few large, soft near ones
+      const nf = Math.round(700 * p.snow * t.aspect);
+      for (let i = 0; i < nf; i++) {
+        const near = rng.chance(0.06);
+        const r = near ? u * rng.range(0.006, 0.014) : u * rng.range(0.0012, 0.004);
+        const x = rng.random() * w, y = rng.random() * h;
+        if (near) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; }
+        else ctx.fillStyle = `rgba(255,255,255,${rng.range(0.4, 0.9)})`;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
     },
   });
 })();
@@ -5087,6 +5226,7 @@ void main(){
     storm: 'storm lightning thunder thunderstorm thunderbolt bolt stormy-sky',
     geode: 'geode agate amethyst crystal crystals gem gemstone quartz mineral',
     blobs: '3d shapes blob blobs glossy chrome metaballs spheres liquid-metal clay abstract-3d',
+    cabin: 'cabin cozy winter snow snowy christmas-card village cottage snowfall hut',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

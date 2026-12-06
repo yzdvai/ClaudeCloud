@@ -37,6 +37,7 @@
     storm: 'storm lightning thunder thunderstorm thunderbolt bolt stormy-sky',
     geode: 'geode agate amethyst crystal crystals gem gemstone quartz mineral',
     blobs: '3d shapes blob blobs glossy chrome metaballs spheres liquid-metal clay abstract-3d',
+    cabin: 'cabin cozy winter snow snowy christmas-card village cottage snowfall hut',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
