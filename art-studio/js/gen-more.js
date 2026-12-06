@@ -276,3 +276,122 @@ void main(){
     },
   });
 })();
+
+/* ============================ GLOSSY SHAPES ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const BLOB_FS = `
+uniform vec4 uB0, uB1, uB2, uB3, uB4, uB5;
+uniform float uN, uSmooth, uMat, uWobble;
+uniform vec3 uBgA, uBgB, uTint, uTint2;
+float smin(float a, float b, float k){ float h = clamp(0.5 + 0.5 * (b - a) / k, 0., 1.); return mix(b, a, h) - k * h * (1. - h); }
+vec3 bpos(vec4 b, float i){ return b.xyz + 0.12 * vec3(sin(uTime * 0.5 + i * 1.7), cos(uTime * 0.4 + i * 2.3), sin(uTime * 0.3 + i)); }
+float map(vec3 p){
+  float d = length(p - bpos(uB0, 0.)) - uB0.w;
+  if (uN > 1.5) d = smin(d, length(p - bpos(uB1, 1.)) - uB1.w, uSmooth);
+  if (uN > 2.5) d = smin(d, length(p - bpos(uB2, 2.)) - uB2.w, uSmooth);
+  if (uN > 3.5) d = smin(d, length(p - bpos(uB3, 3.)) - uB3.w, uSmooth);
+  if (uN > 4.5) d = smin(d, length(p - bpos(uB4, 4.)) - uB4.w, uSmooth);
+  if (uN > 5.5) d = smin(d, length(p - bpos(uB5, 5.)) - uB5.w, uSmooth);
+  d += uWobble * 0.05 * gnoise3(p * 2.2 + uSeed.xyz * 9. + vec3(0., 0., uTime * 0.2));
+  return d;
+}
+vec3 calcN(vec3 p){ vec2 e = vec2(0.0015, 0.); return normalize(vec3(map(p + e.xyy) - map(p - e.xyy), map(p + e.yxy) - map(p - e.yxy), map(p + e.yyx) - map(p - e.yyx))); }
+vec3 env(vec3 d){
+  // a studio with a dark floor and bright sky: gives chrome its contrast
+  vec3 c = mix(uBgB * 0.25, mix(uBgB, uBgA * 1.15, smoothstep(0., 0.7, d.y)), smoothstep(-0.12, 0.02, d.y));
+  // soft studio light panels give glossy highlights
+  c += vec3(1.) * smoothstep(0.82, 0.9, dot(d, normalize(vec3(-0.6, 0.7, 0.4)))) * 1.6;
+  c += vec3(1.) * smoothstep(0.9, 0.95, dot(d, normalize(vec3(0.8, 0.2, 0.5)))) * 0.8;
+  c += uTint2 * smoothstep(0.6, 1., dot(d, normalize(vec3(0.3, -0.8, 0.4)))) * 0.5;
+  return c;
+}
+vec3 iri(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0., 0.33, 0.67))); }
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  vec3 ro = vec3(0., 0., 4.2);
+  vec3 rd = normalize(vec3(uv, -1.7));
+  // background: soft radial studio gradient with a shadow pool
+  float vg = length(uv * vec2(0.8, 1.));
+  vec3 col = mix(uBgA, uBgB, smoothstep(0., 1.1, vg + uv.y * 0.3));
+  float t = 0.;
+  bool hit = false;
+  float pxA = 1.7 / uRes.y;          // angular size of a pixel
+  float minR = 1e9, tMin = 0.;
+  for (int i = 0; i < 140; i++){
+    vec3 p = ro + rd * t;
+    float d = map(p);
+    if (d / t < minR) { minR = d / t; tMin = t; }
+    if (d < 0.0006) { hit = true; break; }
+    t += d * 0.9;
+    if (t > 9.) break;
+  }
+  // contact shadow behind the shapes
+  col *= 1. - 0.22 * exp(-pow(length(uv - vec2(0.05, -0.08)), 2.) * 3.);
+  float cover = hit ? 1. : 1. - smoothstep(0., pxA * 1.2, minR);
+  if (!hit) t = tMin;
+  if (cover > 0.) {
+    vec3 p = ro + rd * t;
+    vec3 n = calcN(p);
+    vec3 v = -rd;
+    float fres = pow(1. - max(dot(n, v), 0.), 3.);
+    vec3 r = reflect(rd, n);
+    vec3 L = normalize(vec3(-0.5, 0.8, 0.6));
+    float dif = clamp(dot(n, L), 0., 1.);
+    float spec = pow(max(dot(r, L), 0.), 40.);
+    vec3 c;
+    if (uMat < 0.5) {        // chrome
+      c = env(r) * mix(vec3(0.85), uTint, 0.35);
+    } else if (uMat < 1.5) { // pearl / iridescent
+      vec3 base = mix(uTint, vec3(1.), 0.45);
+      c = base * (0.45 + 0.6 * dif) + iri(fres * 1.6 + dot(n, vec3(0.3, 0.5, 0.2))) * 0.35 * (0.4 + fres) + env(r) * 0.25 * fres + spec * 0.6;
+    } else if (uMat < 2.5) { // glass
+      vec3 rf = refract(rd, n, 0.72);
+      vec3 behind = env(rf * vec3(1., -1., 1.)) * mix(vec3(1.), uTint, 0.6);
+      c = mix(behind, env(r), 0.12 + 0.88 * fres) + spec * 1.2;
+      c *= 1. - 0.35 * pow(fres, 0.6) * (1. - fres);
+    } else {                 // soft clay
+      vec3 base = uTint;
+      float ao = clamp(map(p + n * 0.15) / 0.15, 0., 1.);
+      c = base * (0.35 + 0.75 * dif) * (0.6 + 0.4 * ao) + base * uTint2 * 0.2 * (1. - dif) + spec * 0.12 + fres * 0.15;
+    }
+    col = mix(col, aces(c * 1.05), cover);
+  }
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const BLOB_LOOKS = {
+    'Peach studio': { a: '#f6e7dd', b: '#d9a99a', tint: '#ffb79e', tint2: '#8a7cff' },
+    'Midnight': { a: '#1a1d3a', b: '#06070f', tint: '#7aa2ff', tint2: '#ff6ad5' },
+    'Mint': { a: '#e6f5ef', b: '#9ccfc0', tint: '#7ee0c3', tint2: '#ffd27a' },
+    'Lilac': { a: '#efe8fb', b: '#b9a6e0', tint: '#c9a8ff', tint2: '#6ae0ff' },
+    'Sunset': { a: '#ffcf9e', b: '#d1497a', tint: '#ff8a5c', tint2: '#5a2a8a' },
+    'Graphite': { a: '#4a4d55', b: '#15161a', tint: '#c8ccd6', tint2: '#ff9a5c' },
+  };
+  A.register({
+    animated: true,
+    id: 'blobs', name: 'Glossy Shapes', category: 'Abstract', blurb: 'Soft 3D forms in a studio light',
+    fx: { grain: 0.1, vignette: 0.15 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BLOB_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.select('mat', 'Material', [{ value: 'auto', label: 'Surprise me' }, { value: 'chrome', label: 'Chrome' }, { value: 'pearl', label: 'Pearl' }, { value: 'glass', label: 'Glass' }, { value: 'clay', label: 'Clay' }], 'auto'),
+      P.range('count', 'Shapes', 1, 6, 4, 1),
+      P.range('blend', 'Melt together', 0.05, 0.9, 0.45),
+      P.range('wobble', 'Wobble', 0, 2, 0.6),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const lk = BLOB_LOOKS[rng.or(p.look, rng.pick(Object.keys(BLOB_LOOKS)), p.look)];
+      const mat = rng.or(p.mat, rng.pick(['chrome', 'pearl', 'glass', 'clay', 'pearl']), p.mat);
+      const ar = t.aspect;
+      const blobs = [];
+      for (let i = 0; i < 6; i++) blobs.push([rng.range(-1.1, 1.1) * Math.min(ar, 1.8) * 0.8, rng.range(-0.7, 0.7), rng.range(-0.6, 0.6), rng.range(0.32, 0.72)]);
+      await t.shade(BLOB_FS, {
+        uB0: blobs[0], uB1: blobs[1], uB2: blobs[2], uB3: blobs[3], uB4: blobs[4], uB5: blobs[5], uN: p.count, uSmooth: p.blend, uWobble: p.wobble,
+        uMat: { chrome: 0, pearl: 1, glass: 2, clay: 3 }[mat], uBgA: f(lk.a), uBgB: f(lk.b), uTint: f(lk.tint), uTint2: f(lk.tint2),
+      }, { tile: 512 });
+    },
+  });
+})();

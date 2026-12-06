@@ -147,6 +147,17 @@
     scheduleRender(el.type === 'range' && e.type === 'input' ? 140 : 0, true);
   }
 
+  function syncLock() {
+    const phone = S.format === 'phone' || (S.format === 'screen' && screen.height > screen.width);
+    $('lockWrap').hidden = !phone;
+    const on = phone && $('lockToggle').checked;
+    $('frame').classList.toggle('lockon', on);
+    if (on) {
+      const d = new Date();
+      $('lkTime').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+      $('lkDate').textContent = d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+    }
+  }
   function buildSizeControls() {
     $('formats').innerHTML = FORMATS.map((f) => `<button class="chip" data-v="${f.id}" aria-pressed="${f.id === S.format}">${f.label}</button>`).join('');
     $('qualities').innerHTML = QUALITIES.map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.quality}">${q.label}</button>`).join('');
@@ -155,6 +166,7 @@
     $('filetypes').innerHTML = FILETYPES.filter((q) => q.id !== 'video' || canVideo).map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.filetype}">${q.label}</button>`).join('');
     let [w, h] = exportDims();
     if (S.filetype === 'video') { const k = Math.min(1, VIDEO_MAX / Math.max(w, h)); w = Math.round(w * k / 2) * 2; h = Math.round(h * k / 2) * 2; }
+    syncLock();
     $('dims').textContent = `Download size: ${w.toLocaleString()} × ${h.toLocaleString()} px` + (S.filetype === 'png' ? ' · PNG (best quality)' : S.filetype === 'jpg' ? ' · JPG (smaller file)' : ` · ${VIDEO_SECONDS}-second video`);
   }
   function bindSizeControls() {
@@ -554,6 +566,8 @@
   $('btnSurprise').onclick = surprise;
   $('btnOptions').onclick = showOptions;
   $('btnColors').onclick = shuffleColors;
+  $('lockToggle').onchange = () => { store.set('lock', $('lockToggle').checked); syncLock(); };
+  $('lockToggle').checked = !!store.get('lock', false);
   $('btnLive').onclick = () => setLive(!liveOn);
   $('btnDownload').onclick = download;
   $('btnFav').onclick = toggleFav;
