@@ -2859,7 +2859,7 @@ void main(){
         ctx.beginPath();
         if (shape === 'portal') {
           ctx.shadowOffsetY = u * 0.004 * p.depth;
-          const R = Math.hypot(w, h) * (1 - k * 0.9) * 0.62;
+          const R = Math.hypot(w, h) * 0.6 * (0.06 + 0.86 * (L - 1) / Math.max(1, n - 2)); // far rings first, nearer frames on top
           const N = 240;
           ctx.rect(-w, -h, w * 3, h * 3);
           for (let i = N; i >= 0; i--) {
@@ -2897,22 +2897,26 @@ void main(){
     fx: { grain: 0.05, vignette: 0.2 },
     params: [
       P.palette(),
-      P.range('cells', 'Facets', 8, 60, 24, 1),
+      P.range('cells', 'Facets', 6, 60, 16, 1),
       P.range('jitter', 'Randomness', 0, 1, 0.75),
-      P.range('shade', 'Light & shadow', 0, 1, 0.5),
+      P.range('shade', 'Light & shadow', 0, 1, 0.4),
       P.toggle('edges', 'Show edges', false),
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
       const pal = A.getPalette(p.palette, rng);
-      const anchors = [];
-      const cols = rng.shuffle(pal.all).slice(0, 4);
-      for (let i = 0; i < cols.length; i++) anchors.push({ x: rng.random() * w, y: rng.random() * h, c: cols[i] });
-      const field = (x, y) => { // inverse-distance colour field with a little noise
-        let tw = 0, acc = [0, 0, 0];
-        for (const a of anchors) { const d = Math.hypot(x - a.x, y - a.y) + u * 0.05; const wt = 1 / (d * d); tw += wt; acc[0] += a.c[0] * wt; acc[1] += a.c[1] * wt; acc[2] += a.c[2] * wt; }
-        const nz = noise.n2(x / u * 2, y / u * 2) * 18;
-        return [acc[0] / tw + nz, acc[1] / tw + nz, acc[2] / tw + nz];
+      // a clean gradient across the picture through 3 palette colours, gently bent by noise
+      const chroma = (c) => Math.max(...c) - Math.min(...c);
+      let pool = pal.all.filter((c) => chroma(c) > 40);
+      if (pool.length < 3) pool = pal.all.slice();
+      const stops = rng.shuffle(pool).slice(0, 3).sort((a, b) => C.lum(a) - C.lum(b));
+      if (rng.chance(0.5)) stops.reverse();
+      const ga = rng.range(0, Math.PI * 2), gx = Math.cos(ga), gy = Math.sin(ga);
+      const span = Math.abs(gx) * w + Math.abs(gy) * h;
+      const field = (x, y) => {
+        let tt = ((x - w / 2) * gx + (y - h / 2) * gy) / span + 0.5;
+        tt += noise.n2(x / u * 1.2, y / u * 1.2) * 0.08;
+        return C.ramp(stops, tt);
       };
       const nx = Math.max(3, Math.round(p.cells * Math.sqrt(t.aspect))), ny = Math.max(3, Math.round(p.cells / Math.sqrt(t.aspect)));
       const cw = w / nx, ch = h / ny;
