@@ -648,26 +648,28 @@ void main(){
     return pts;
   }
   A.ridge = ridge;
-  function drawPine(ctx, x, yBase, hgt, col) {
-    const wdt = hgt * 0.32;
+  function drawPine(ctx, x, yBase, hgt, col, seedish) {
+    // narrow conifer: jagged, drooping branch tiers that widen toward the base
+    let r = Math.abs(Math.sin((x * 12.9898 + hgt * 78.233) * 0.01)) * 43758.5453;
+    const rnd = () => { r = (r * 9301 + 49297) % 233280; return r / 233280; };
+    const wdt = hgt * (0.2 + rnd() * 0.06);
+    const tiers = 9 + Math.floor(rnd() * 5);
+    const top = yBase - hgt;
+    const left = [], right = [];
+    for (let i = 0; i <= tiers; i++) {
+      const k = i / tiers;
+      const yy = top + hgt * 0.92 * k;
+      const prof = Math.pow(k, 0.85) * wdt * (0.75 + rnd() * 0.5);
+      const droop = hgt * 0.025;
+      right.push([x + prof, yy + droop], [x + prof * 0.35, yy + droop * 0.2]);
+      left.push([x - prof * (0.85 + rnd() * 0.3), yy + droop], [x - prof * 0.35, yy + droop * 0.2]);
+    }
     ctx.fillStyle = col;
     ctx.beginPath();
-    const tiers = 7;
-    ctx.moveTo(x, yBase - hgt);
-    for (let i = 1; i <= tiers; i++) {
-      const yy = yBase - hgt + (hgt * 0.9 * i) / tiers;
-      const ww = (wdt * i) / tiers;
-      ctx.lineTo(x + ww, yy);
-      ctx.lineTo(x + ww * 0.35, yy - hgt * 0.02);
-    }
-    ctx.lineTo(x + wdt * 0.08, yBase);
-    ctx.lineTo(x - wdt * 0.08, yBase);
-    for (let i = tiers; i >= 1; i--) {
-      const yy = yBase - hgt + (hgt * 0.9 * i) / tiers;
-      const ww = (wdt * i) / tiers;
-      ctx.lineTo(x - ww * 0.35, yy - hgt * 0.02);
-      ctx.lineTo(x - ww, yy);
-    }
+    ctx.moveTo(x, top - hgt * 0.02);
+    for (const p of right) ctx.lineTo(p[0], p[1]);
+    ctx.lineTo(x + hgt * 0.02, yBase); ctx.lineTo(x - hgt * 0.02, yBase);
+    for (let i = left.length - 1; i >= 0; i--) ctx.lineTo(left[i][0], left[i][1]);
     ctx.closePath();
     ctx.fill();
   }
