@@ -386,6 +386,10 @@
         g.addColorStop(0, C.rgba(C.lerp(col, [255, 255, 240], 0.15))); g.addColorStop(1, C.rgba(C.mul(col, 0.8)));
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        // a rim of light along the ridge
+        ctx.strokeStyle = C.rgba(C.lerp(col, [255, 250, 230], 0.55), 0.45);
+        ctx.lineWidth = Math.max(1, u * 0.0022);
+        ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
         // crop rows that follow the hill's curve
         if (p.rows > 0 && k > 0.2 && rng.chance(0.75)) {
           ctx.save(); ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.clip();
@@ -407,10 +411,20 @@
             const [x, y] = pts[idx];
             const s = u * 0.06 * (0.35 + k * 0.9);
             const tc = C.lerp(hex(lk.tree), col, 0.35 * (1 - k));
+            // a soft shadow cast away from the sun
+            const dir = x < sx ? -1 : 1;
+            ctx.fillStyle = C.rgba(C.mul(col, 0.55), 0.35);
+            ctx.beginPath(); ctx.ellipse(x + dir * s * 0.7, y + s * 0.05, s * 0.8, s * 0.12, 0, 0, TAU); ctx.fill();
             ctx.fillStyle = C.rgba(tc);
             if (rng.chance(0.55)) { ctx.beginPath(); ctx.ellipse(x, y - s * 1.3, s * 0.28, s * 1.4, 0, 0, TAU); ctx.fill(); }
             else { ctx.beginPath(); ctx.arc(x, y - s * 0.7, s * 0.55, 0, TAU); ctx.fill(); ctx.fillRect(x - s * 0.06, y - s * 0.4, s * 0.12, s * 0.45); }
           }
+        }
+        // haze between layers
+        if (L < n - 1) {
+          const hz = ctx.createLinearGradient(0, base - amp, 0, base + u * 0.1);
+          hz.addColorStop(0, C.rgba(sky[2], 0)); hz.addColorStop(1, C.rgba(sky[2], 0.22 * (1 - k)));
+          ctx.fillStyle = hz; ctx.fillRect(0, base - amp, w, h);
         }
         await t.job.yield();
       }
