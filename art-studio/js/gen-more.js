@@ -539,3 +539,121 @@ void main(){
     },
   });
 })();
+
+/* ============================ VOLCANO ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const VOLC_FS = `
+uniform vec3 uSkyTop, uSkyHor, uGlowCol, uLava;
+uniform float uPlume, uLavaAmt, uEmbers, uConeX;
+// mountain silhouette heights (in uv units, y up from bottom)
+float cone(float x){
+  float d = abs(x - uConeX);
+  // concave stratovolcano profile: steep near the summit, flaring out at the base
+  float h = 0.12 + 0.46 * exp(-d * 2.6) - 0.04 * d;
+  float crater = smoothstep(0.05, 0.0, d) * 0.025;
+  return h - crater + 0.03 * fbm(vec2(x * 7., 1.3) + uSeed.xy * 5., 5) * smoothstep(0., 0.3, d);
+}
+float ridgeBack(float x){ return 0.2 + 0.07 * fbm(vec2(x * 2.2, 4.1) + uSeed.zw * 5., 5); }
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float y = fc.y / uRes.y;          // 0 bottom .. 1 top
+  float x = uv.x;
+  // sky lit from below by the eruption
+  vec3 col = mix(uSkyHor, uSkyTop, smoothstep(0.2, 1., y));
+  float peak = cone(uConeX);
+  vec2 vent = vec2(uConeX, peak);
+  float dv = length(vec2(x, y) - vent);
+  col += uGlowCol * exp(-dv * 3.) * 0.6;
+  // ash plume: billowing column that rises, widens and spreads into an anvil
+  float hy = max(y - peak, 0.);
+  float lean = hy * hy * 0.5 * (uSeed.z - 0.5) * 2.;
+  float width = 0.04 + hy * 0.55 + smoothstep(0.25, 0.45, hy) * 0.4;
+  vec2 pp = vec2((x - uConeX - lean) / width, hy * 2.4);
+  vec2 q = pp + 0.5 * vec2(fbm(pp * 1.3 + uSeed.xy * 4., 4), fbm(pp * 1.3 + 7.7, 4)) + vec2(0., -uTime * 0.1);
+  float billow = fbm(q * vec2(2.2, 1.8) + uSeed.xy * 7., 7);
+  float puffs = 1. - abs(fbm(q * 3.5 + 2.2, 5)) * 1.6;
+  float plume = smoothstep(1.05, 0.35, abs(pp.x) + billow * 0.7 - puffs * 0.15) * smoothstep(0., 0.03, hy) * smoothstep(0.7, 0.45, hy) * uPlume;
+  float lit = exp(-hy * 2.6) * (0.6 + 0.4 * smoothstep(0.4, -0.2, pp.x * (uSeed.w - 0.5)));
+  vec3 ash = mix(vec3(0.06, 0.055, 0.06) * (0.7 + 0.8 * puffs), uGlowCol * (0.6 + 0.8 * puffs), lit * 0.85);
+  ash += uLava * 0.25 * exp(-hy * 9.);
+  col = mix(col, ash, clamp(plume * 1.1, 0., 0.97));
+  // glow reflected on low clouds across the sky
+  float cloud = smoothstep(0.1, 0.6, fbm(vec2(x * 1.4, y * 4.) + uSeed.zw * 3., 5)) * smoothstep(0.35, 0.65, y);
+  col += uGlowCol * cloud * 0.18 * exp(-abs(x - uConeX) * 1.4);
+  // lightning inside the plume sometimes
+  // distant ridge
+  float rb = ridgeBack(x);
+  if (y < rb) col = mix(uSkyHor * 0.18, vec3(0.02), 0.5) + uGlowCol * 0.05 * exp(-abs(x - uConeX) * 2.);
+  // the volcano
+  float ch = cone(x);
+  if (y < ch) {
+    float depth = ch - y;
+    vec3 rock = vec3(0.035, 0.03, 0.032) * (0.8 + 0.4 * fbm(vec2(x * 30., y * 30.), 3));
+    // glowing lava rivers running down from the vent, splitting as they go
+    float t = clamp((peak - y) / (peak - 0.05), 0., 1.);
+    float lava = 0.;
+    float mainDir[2] = float[2](-1., 1.);
+    for (int i = 0; i < 5; i++){
+      float fi = float(i);
+      if (fi >= 2. + uLavaAmt * 3.) break;
+      // flows 0 and 1 leave the vent; later ones branch off one of them
+      int parent = i < 2 ? i : (i % 2);
+      float pd = mainDir[parent] * (0.6 + 0.5 * hash12(vec2(float(parent), uSeed.x * 20.)));
+      float pcx = uConeX + pd * (0.12 * t + 0.35 * t * t) + 0.03 * gnoise(vec2(t * 9. + float(parent) * 3.1, float(parent))) * t;
+      float cx = pcx, start = 0.;
+      if (i >= 2) {
+        start = 0.25 + 0.35 * hash12(vec2(fi, 4.4));
+        float tt = max(t - start, 0.);
+        cx = pcx + mainDir[parent] * (hash12(vec2(fi, 7.7)) - 0.65) * 0.9 * tt + 0.02 * gnoise(vec2(t * 11. + fi, fi)) * tt;
+      }
+      float wdt = (0.003 + 0.012 * t) * (i < 2 ? 1. : 0.7);
+      float l = smoothstep(wdt, wdt * 0.25, abs(x - cx)) * step(start, t);
+      float reach = 0.78 + 0.2 * hash12(vec2(fi, 9.));
+      lava = max(lava, l * smoothstep(reach, reach - 0.15, t));
+    }
+    float crust = smoothstep(0.1, 0.5, fbm(vec2(x * 60., y * 60.) + uSeed.zw, 4));
+    vec3 lavaCol = mix(uLava * 1.8 + vec3(0.5, 0.25, 0.), uLava * 0.45, crust * 0.6);
+    // rock beside the lava glows
+    col = rock + uGlowCol * 0.12 * exp(-depth * 10.) + uLava * 0.05 * smoothstep(0.3, 0., abs(x - uConeX)) * (1. - t);
+    col = mix(col, lavaCol, lava);
+    col += uLava * 0.35 * smoothstep(0.03, 0., abs(x - uConeX)) * smoothstep(0.08, 0., depth);
+  }
+  // lava lake glow at the base
+  col += uLava * 0.12 * exp(-y * 9.) * exp(-abs(x - uConeX) * 1.5);
+  // embers drifting up out of the vent
+  vec2 eu = vec2((x - uConeX) * 1.2, y - peak);
+  vec3 em = starField(eu * 2.5 + vec2(0., -uTime * 0.08) + uSeed.zw * 3., uEmbers * 0.9, 1.2, uSeed.y);
+  col += em * uGlowCol * 2. * smoothstep(0.7, 0., length(eu)) * step(-0.02, eu.y);
+  col = 1. - exp(-col * 1.5);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const VOLCS = {
+    'Night eruption': { top: '#05030a', hor: '#3a0d0a', glow: '#ff5a1a', lava: '#ff7a1a' },
+    'Dusk': { top: '#1a1030', hor: '#a0402a', glow: '#ff7a3a', lava: '#ff8a2a' },
+    'Ash storm': { top: '#141214', hor: '#4a3028', glow: '#ff6a2a', lava: '#ff6a10' },
+    'Blue fire': { top: '#02040e', hor: '#0a1a3a', glow: '#4a9aff', lava: '#5ab0ff' },
+  };
+  A.register({
+    animated: true,
+    id: 'volcano', name: 'Volcano', category: 'Nature', blurb: 'Lava rivers and an ash plume at night',
+    fx: { grain: 0.15, vignette: 0.35, glow: 0.45 },
+    params: [
+      P.select('look', 'Mood', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(VOLCS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('plume', 'Ash plume', 0, 1.5, 1),
+      P.range('lava', 'Lava flows', 0.34, 1, 0.67),
+      P.range('embers', 'Embers', 0, 2, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const lk = VOLCS[rng.or(p.look, rng.weighted([['Night eruption', 4], ['Dusk', 2], ['Ash storm', 2], ['Blue fire', 1]]), p.look)];
+      await t.shade(VOLC_FS, {
+        uSkyTop: f(lk.top), uSkyHor: f(lk.hor), uGlowCol: f(lk.glow), uLava: f(lk.lava),
+        uPlume: p.plume, uLavaAmt: p.lava, uEmbers: p.embers, uConeX: rng.range(-0.25, 0.25) * t.aspect,
+      });
+    },
+  });
+})();
