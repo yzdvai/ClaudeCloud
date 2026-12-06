@@ -435,8 +435,34 @@
     S.fx.effectAmt = +r.range(0.25, 0.75).toFixed(2);
     selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
   }
+  /* settings packed into the link: 2 base-36 digits per slider step, 1 per choice or switch */
+  function encodeParams(g, params) {
+    let out = '';
+    for (const p of g.params || []) {
+      const v = params[p.key];
+      if (p.type === 'range') { const n = Math.max(0, Math.min(1295, Math.round((v - p.min) / (p.step || 0.01)))); out += n.toString(36).padStart(2, '0'); }
+      else if (p.type === 'select') { const i = Math.max(0, p.options.findIndex((o) => o.value === v)); out += Math.min(35, i).toString(36); }
+      else if (p.type === 'toggle') out += v ? '1' : '0';
+    }
+    return out;
+  }
+  function decodeParams(g, code) {
+    const out = {}; let i = 0;
+    for (const p of g.params || []) {
+      if (i >= code.length) break;
+      if (p.type === 'range') { const n = parseInt(code.substr(i, 2), 36); i += 2; if (!isNaN(n)) out[p.key] = +Math.min(p.max, p.min + n * (p.step || 0.01)).toFixed(4); }
+      else if (p.type === 'select') { const n = parseInt(code[i], 36); i += 1; if (p.options[n]) out[p.key] = p.options[n].value; }
+      else if (p.type === 'toggle') { out[p.key] = code[i] === '1'; i += 1; }
+    }
+    return out;
+  }
+  function shareHash() {
+    const def = A.resolveParams(S.gen, {});
+    const same = (S.gen.params || []).every((p) => def[p.key] === S.params[p.key]);
+    return S.gen.id + '-' + S.seed + (same ? '' : '-' + encodeParams(S.gen, S.params));
+  }
   function updateHash() {
-    try { history.replaceState(null, '', '#' + S.gen.id + '-' + S.seed); } catch (e) { /* sandboxed */ }
+    try { history.replaceState(null, '', '#' + shareHash()); } catch (e) { /* sandboxed */ }
   }
 
   /* ---------- export / download ---------- */
@@ -578,7 +604,7 @@
   $('history').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; S.hIndex = +b.dataset.i; renderHistory(); loadEntry(S.history[S.hIndex], false); };
   $('seed').onchange = (e) => { const v = e.target.value.trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 24); if (v) { S.seed = v; e.target.value = v; scheduleRender(0, true); } };
   $('btnCopy').onclick = async () => {
-    const link = location.href.split('#')[0] + '#' + S.gen.id + '-' + S.seed;
+    const link = location.href.split('#')[0] + '#' + shareHash();
     try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (e) { $('seed').select(); toast('Copy the code: ' + S.seed); }
   };
   document.querySelectorAll('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
@@ -669,8 +695,8 @@
     if (!GL_OK) toast('3D graphics (WebGL2) are off in this browser, so some styles are unavailable. The art styles all work.', 8000);
     bindSizeControls(); buildSizeControls();
     let start = 'nebula', seed = null, params = null;
-    const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)$/.exec(location.hash);
-    if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; }
+    const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)(?:-([a-z0-9]+))?$/.exec(location.hash);
+    if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; if (m[3]) params = decodeParams(A.byId(m[1]), m[3]); }
     else {
       // first look: one of the hand-picked pictures
       const pool = CURATED.slice(0, 12).filter(([id]) => GL_OK || !A.byId(id).gl);
