@@ -473,7 +473,7 @@ void main(){
           for (let i = n; i >= 1; i--) { ctx.fillStyle = C.rgba(i % 2 ? col : rng.pick(inks.concat([pal.bg]))); ctx.beginPath(); ctx.arc(c.x, c.y, (c.r * i) / n, 0, TAU); ctx.fill(); }
         } else {
           ctx.strokeStyle = C.rgba(col); ctx.lineWidth = Math.max(1, c.r * 0.12);
-          ctx.beginPath(); ctx.arc(c.x, c.y, c.r - ctx.lineWidth / 2, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.r - ctx.lineWidth / 2), 0, TAU); ctx.stroke();
         }
       }
       A.draw.paper(ctx, t, 0.5);

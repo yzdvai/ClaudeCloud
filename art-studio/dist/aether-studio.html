@@ -23,6 +23,7 @@ LAYOUT: styles left, print centre with actions under it, adjustments right; stac
   --r:12px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Outfit,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
 button,select,input{font:inherit;color:inherit}
@@ -3572,7 +3573,7 @@ void main(){
           for (let i = n; i >= 1; i--) { ctx.fillStyle = C.rgba(i % 2 ? col : rng.pick(inks.concat([pal.bg]))); ctx.beginPath(); ctx.arc(c.x, c.y, (c.r * i) / n, 0, TAU); ctx.fill(); }
         } else {
           ctx.strokeStyle = C.rgba(col); ctx.lineWidth = Math.max(1, c.r * 0.12);
-          ctx.beginPath(); ctx.arc(c.x, c.y, c.r - ctx.lineWidth / 2, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.r - ctx.lineWidth / 2), 0, TAU); ctx.stroke();
         }
       }
       A.draw.paper(ctx, t, 0.5);
