@@ -44,6 +44,7 @@ aside{background:var(--panel);overflow:auto;scrollbar-width:thin}
 .right{border-left:1px solid var(--line);padding:14px 16px 24px}
 h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-spacing:.2px}
 h2:first-child{margin-top:2px}
+details.colors{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:0 12px}details.colors summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font-size:14px}details.colors[open]{padding-bottom:4px}
 .ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
 .askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
 .btn.sm{min-height:44px;padding:0 14px}
@@ -220,6 +221,13 @@ dialog.opts{width:min(1100px,96vw)}
     <h2>Finish</h2>
     <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
     <div class="ctl" id="effAmtWrap" hidden><label for="fxAmt">Effect size <output id="oAmt"></output></label><input type="range" id="fxAmt" min="0" max="1" step="0.01"></div>
+    <div class="ctl"><label for="fxGlow">Glow <output id="oGlow"></output></label><input type="range" id="fxGlow" min="0" max="1" step="0.01"></div>
+    <details class="colors"><summary>Adjust colors</summary>
+      <div class="ctl"><label for="fxBright">Brightness <output id="oBright"></output></label><input type="range" id="fxBright" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxContrast">Contrast <output id="oContrast"></output></label><input type="range" id="fxContrast" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxSat">Saturation <output id="oSat"></output></label><input type="range" id="fxSat" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxWarm">Warmth <output id="oWarm"></output></label><input type="range" id="fxWarm" min="-1" max="1" step="0.01"></div>
+    </details>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>
 

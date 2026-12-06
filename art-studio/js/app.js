@@ -163,6 +163,10 @@
     $('effAmtWrap').hidden = S.fx.effect === 'none';
     $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
+    const pm = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+    for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
+      const v = S.fx[k] || 0; $('fx' + id).value = v; $('o' + id).textContent = k === 'glow' ? Math.round(v * 100) + '%' : pm(v);
+    }
     $('oGrain').textContent = Math.round(S.fx.grain * 100) + '%';
     $('oVig').textContent = Math.round(S.fx.vignette * 100) + '%';
   }
@@ -309,7 +313,7 @@
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt });
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0 });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx();
     $('seed').value = S.seed;
@@ -422,9 +426,13 @@
   $('controls').addEventListener('input', onControl);
   $('controls').addEventListener('change', (e) => { if (e.target.type === 'range') onControl(e); });
   $('controls').addEventListener('click', (e) => { if (e.target.closest('[data-v]')) onControl(e); });
-  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5, glow: 0, bright: 0, contrast: 0, sat: 0, warm: 0 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
   $('effects').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx.effect = b.dataset.v; syncFx(); scheduleRender(0, true); };
   $('fxAmt').oninput = (e) => { S.fx.effectAmt = +e.target.value; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%'; scheduleRender(250); };
+  for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
+    $('fx' + id).oninput = (e) => { S.fx[k] = +e.target.value; syncFx(); scheduleRender(160); };
+    $('fx' + id).ondblclick = () => { S.fx[k] = 0; syncFx(); scheduleRender(0); };
+  }
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;

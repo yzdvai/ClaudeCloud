@@ -397,7 +397,52 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
   };
 
   /* ---------- finishing touches ---------- */
+  function colorAdjust(ctx, w, h, fx) {
+    const br = fx.bright || 0, co = fx.contrast || 0, sa = fx.sat || 0, wa = fx.warm || 0;
+    if (!br && !co && !sa && !wa) return;
+    const expo = Math.pow(2, br * 0.9), con = 1 + co * 0.6, sat = 1 + sa, warm = wa * 22;
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) lut[i] = (i * expo - 128) * con + 128;
+    const strip = 256;
+    for (let y = 0; y < h; y += strip) {
+      const hh = Math.min(strip, h - y);
+      const id = ctx.getImageData(0, y, w, hh), d = id.data;
+      for (let k = 0; k < d.length; k += 4) {
+        let r = lut[d[k]] + warm, g = lut[d[k + 1]] + warm * 0.25, b = lut[d[k + 2]] - warm;
+        if (sat !== 1) { const l = 0.2126 * r + 0.7152 * g + 0.0722 * b; r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat; }
+        d[k] = r; d[k + 1] = g; d[k + 2] = b;
+      }
+      ctx.putImageData(id, 0, y);
+    }
+  }
+  function bloom(ctx, w, h, amount) {
+    if (!(amount > 0)) return;
+    const mk = (cw, ch) => { const c = document.createElement('canvas'); c.width = Math.max(2, Math.round(cw)); c.height = Math.max(2, Math.round(ch)); return c; };
+    const a = mk(w / 6, h / 6), ax = a.getContext('2d', { willReadFrequently: true });
+    ax.imageSmoothingQuality = 'high';
+    ax.drawImage(ctx.canvas, 0, 0, a.width, a.height);
+    // keep only the bright parts
+    const id = ax.getImageData(0, 0, a.width, a.height), d = id.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const l = (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+      const f = Math.max(0, (l - 0.55) / 0.45);
+      d[k] *= f; d[k + 1] *= f; d[k + 2] *= f;
+    }
+    ax.putImageData(id, 0, 0);
+    // blur by repeated down- and up-scaling, then add two radii of glow
+    const b1 = mk(a.width / 4, a.height / 4), b2 = mk(a.width / 16, a.height / 16);
+    b1.getContext('2d').drawImage(a, 0, 0, b1.width, b1.height);
+    b2.getContext('2d').drawImage(b1, 0, 0, b2.width, b2.height);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = Math.min(1, amount * 0.9); ctx.drawImage(b1, 0, 0, w, h);
+    ctx.globalAlpha = Math.min(1, amount * 0.7); ctx.drawImage(b2, 0, 0, w, h);
+    ctx.restore();
+  }
   A.finish = function (ctx, w, h, fx, rng) {
+    colorAdjust(ctx, w, h, fx);
+    bloom(ctx, w, h, fx.glow || 0);
     if (fx.vignette > 0) {
       const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.hypot(w, h) * 0.6);
       g.addColorStop(0, 'rgba(0,0,0,0)');
