@@ -80,7 +80,8 @@
         const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const nv = v * rng.range(0.55, 1.1);
-        next.push([mx + rng.gauss(0, len * variance * v), my + rng.gauss(0, len * variance * v), nv]);
+        const cl = (g) => Math.max(-len * 0.6, Math.min(len * 0.6, g));
+        next.push([mx + cl(rng.gauss(0, len * variance * v)), my + cl(rng.gauss(0, len * variance * v)), nv]);
       }
       cur = next;
     }
@@ -99,7 +100,7 @@
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
       const pal = A.getPalette(p.palette, rng);
-      const bg = C.lerp(pal.bg, [250, 247, 240], 0.5);
+      const bg = C.lerp(pal.bg, [250, 247, 240], C.lum(pal.bg) < 0.5 ? 0.94 : 0.5);
       fillBg(ctx, t, bg);
       const inks = pal.inks.filter((c) => C.lum(c) < 0.92);
       ctx.globalCompositeOperation = 'multiply';
@@ -474,7 +475,7 @@ void main(){
       P.palette(),
       P.range('sym', 'Symmetry', 6, 32, 16, 1),
       P.range('rings', 'Rings', 4, 16, 9, 1),
-      P.range('size', 'Size', 0.5, 1.4, 0.9),
+      P.range('size', 'Size', 0.5, 1.6, 1.05),
       P.toggle('dark', 'Dark background', true),
       P.toggle('gold', 'Gold ink', false),
     ],
@@ -500,14 +501,14 @@ void main(){
         const m = rng.pick(motifs);
         const n = p.sym * (ring > p.rings / 2 && rng.chance(0.5) ? 2 : 1);
         const col = rng.pick(colors), col2 = rng.pick(colors);
-        const lw = u * 0.0018;
+        const lw = u * 0.0028;
         ctx.lineWidth = lw;
         for (let i = 0; i < n; i++) {
           ctx.save();
           ctx.rotate((i / n) * TAU + (ring % 2 ? Math.PI / n : 0));
           const span = (TAU / n) * r1;
           const mid = (r0 + r1) / 2, dr = r1 - r0;
-          ctx.strokeStyle = C.rgba(col); ctx.fillStyle = C.rgba(col, 0.85);
+          ctx.strokeStyle = C.rgba(col); ctx.fillStyle = C.rgba(col, 0.92);
           if (m === 'petal') {
             ctx.beginPath(); ctx.moveTo(r0, 0); ctx.quadraticCurveTo(mid, span * 0.45, r1, 0); ctx.quadraticCurveTo(mid, -span * 0.45, r0, 0); ctx.fill();
             ctx.strokeStyle = C.rgba(col2); ctx.beginPath(); ctx.moveTo(r0 + dr * 0.15, 0); ctx.lineTo(r1 - dr * 0.15, 0); ctx.stroke();
@@ -521,7 +522,7 @@ void main(){
             ctx.beginPath(); ctx.moveTo(r0, -span * 0.35); ctx.lineTo(r1, 0); ctx.lineTo(r0, span * 0.35); ctx.closePath(); ctx.fill();
             ctx.fillStyle = C.rgba(bg, 0.7); ctx.beginPath(); ctx.moveTo(r0, -span * 0.15); ctx.lineTo(r0 + dr * 0.6, 0); ctx.lineTo(r0, span * 0.15); ctx.closePath(); ctx.fill();
           } else if (m === 'leaf') {
-            ctx.beginPath(); ctx.moveTo(r0, 0); ctx.bezierCurveTo(mid, span * 0.6, r1, span * 0.1, r1, 0); ctx.bezierCurveTo(r1, -span * 0.1, mid, -span * 0.6, r0, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r0, 0); ctx.bezierCurveTo(mid, span * 0.6, r1, span * 0.1, r1, 0); ctx.bezierCurveTo(r1, -span * 0.1, mid, -span * 0.6, r0, 0); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
             ctx.beginPath(); ctx.moveTo(r0, 0); ctx.quadraticCurveTo(mid, span * 0.1, r1, 0); ctx.stroke();
           } else if (m === 'beads') {
             for (let b = 0; b < 3; b++) { ctx.beginPath(); ctx.arc(r0 + dr * (0.2 + b * 0.3), 0, Math.min(dr * 0.1, span * 0.18) * (1 - b * 0.2), 0, TAU); ctx.fill(); }
