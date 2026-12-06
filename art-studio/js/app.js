@@ -27,7 +27,7 @@
 
   const S = {
     cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2 },
-    format: store.get('format', 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
+    format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
   const timings = store.get('timings', {});

@@ -131,14 +131,15 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   header{position:sticky;top:0;z-index:5;height:56px;flex:none}
   .brand small{display:none}
   main{order:1}
-  .stage{height:min(62vh,560px);padding:12px}
+  .stage{height:min(66vh,640px);padding:12px}
   .left{order:2;border:0;padding:12px 14px}
   .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
   .card{flex:none;width:150px;scroll-snap-align:start}
   .right{order:3;border:0;border-top:1px solid var(--line)}
   .hdr-actions .lbl{display:none}
 }
-@media (max-width:480px){.btn{padding:0 14px}.btn.primary{padding:0 16px}.actions .hide-sm{display:none}}
+@media (max-width:480px){.btn{padding:0 13px}.btn.primary{padding:0 16px}#btnSurprise .t{display:none}#btnSurprise{padding:0;width:46px}.actions{gap:6px}}
+@media (max-width:360px){#btnDownload .t{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -173,9 +174,9 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
     <div class="actions">
       <button class="btn icon" id="btnBack" title="Previous (←)" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
       <button class="btn primary" id="btnNew" title="New variation (Space)"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>New variation</button>
-      <button class="btn hide-sm" id="btnSurprise" title="Surprise me: random style and settings (S)"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>Surprise me</button>
+      <button class="btn" id="btnSurprise" title="Surprise me: random style and settings (S)" aria-label="Surprise me"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="t">Surprise me</span></button>
       <button class="btn icon" id="btnFav" title="Save to favorites (F)" aria-label="Save to favorites" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
-      <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download</button>
+      <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Download</span></button>
       <button class="btn icon" id="btnNext" title="Next (→)" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
     <div class="history" id="history" aria-label="Recent creations"><span class="empty">Your recent creations will appear here.</span></div>
