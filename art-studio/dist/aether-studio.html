@@ -44,6 +44,11 @@ aside{background:var(--panel);overflow:auto;scrollbar-width:thin}
 .right{border-left:1px solid var(--line);padding:14px 16px 24px}
 h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-spacing:.2px}
 h2:first-child{margin-top:2px}
+.ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
+.askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
+.btn.sm{min-height:44px;padding:0 14px}
+.ideas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ideas button{border:1px dashed var(--line);background:transparent;border-radius:99px;padding:5px 10px;font-size:12.5px;color:var(--muted)}
+.ideas button:hover{color:var(--ink);border-style:solid}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--panel2);padding:4px;border-radius:11px}
 .tabs button{border:0;background:transparent;border-radius:8px;min-height:36px;font-size:14px;color:var(--muted)}
 .tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -112,6 +117,12 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 .dlg-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 .dlg-h h3{margin:0;font-size:18px;font-weight:600}
 .dlg-b{padding:18px;overflow:auto}
+dialog.opts{width:min(1100px,96vw)}
+.optgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.optgrid button{border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--panel2);aspect-ratio:var(--ar,16/9);outline:2px solid transparent;outline-offset:2px;transition:transform .15s}
+.optgrid button:hover{transform:translateY(-2px);outline-color:var(--accent)}
+.optgrid button.loading{background-image:linear-gradient(100deg,transparent 30%,rgba(127,127,127,.12) 50%,transparent 70%);background-size:200% 100%;animation:sh 1.3s linear infinite}
+.optgrid canvas{width:100%;height:100%;display:block}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .gal figure{margin:0;position:relative}
 .gal img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block;cursor:pointer;background:var(--panel2)}
@@ -159,7 +170,12 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   </header>
 
   <aside class="left" aria-label="Styles">
-    <h2>Choose a style</h2>
+    <form class="ask" id="askForm" autocomplete="off">
+      <label for="ask" class="lb2">Describe your picture</label>
+      <div class="askrow"><input id="ask" placeholder="e.g. pink sunset over the ocean" enterkeyhint="go"><button class="btn primary sm" aria-label="Create">Go</button></div>
+      <div class="ideas" id="ideas"></div>
+    </form>
+    <h2>Or choose a style</h2>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="cards" id="cards"></div>
   </aside>
@@ -176,6 +192,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
     <div class="actions">
       <button class="btn icon" id="btnBack" title="Previous (←)" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
       <button class="btn primary" id="btnNew" title="New variation (Space)"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>New variation</button>
+      <button class="btn icon" id="btnOptions" title="Show me 8 options to pick from (O)" aria-label="Show options"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
       <button class="btn" id="btnSurprise" title="Surprise me: random style and settings (S)" aria-label="Surprise me"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="t">Surprise me</span></button>
       <button class="btn icon" id="btnFav" title="Save to favorites (F)" aria-label="Save to favorites" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Download</span></button>
@@ -217,6 +234,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   <p>Pick a style on the left. Press <b>New variation</b> until you love what you see, fine-tune it with the sliders, then <b>Download</b>. Every picture is painted from scratch in your browser — nothing is uploaded.</p>
   <div class="keys">
     <kbd>Space</kbd><span>New variation</span>
+    <kbd>O</kbd><span>Show 8 options side by side and pick one</span>
     <kbd>S</kbd><span>Surprise me (random style and settings)</span>
     <kbd>D</kbd><span>Download in full quality</span>
     <kbd>F</kbd><span>Save to favorites</span>
@@ -231,6 +249,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   <div class="export-p"><i id="expBar"></i></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
+<dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
 <dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -489,10 +508,10 @@ vec3 starField(vec2 uv, float density, float bright, float seed){
       vec2 cid = id + vec2(x, y);
       vec3 h = hash32(cid + seed * 17.13 + fl * 91.7);
       vec2 pos = (cid + 0.15 + 0.7 * h.xy) * cell;
-      float mag = pow(h.z, mix(6., 14., fl / 3.));
-      float r = cell * mix(0.035, 0.08, mag);
+      float mag = pow(h.z, mix(5., 12., fl / 3.));
+      float r = cell * mix(0.006, 0.05, mag) * (0.6 + 0.4 * h.x);
       float d = length(uv - pos);
-      float b = starShape(d, r) * (0.25 + 3.5 * mag) * bright;
+      float b = starShape(d, r) * (0.6 + 4.5 * mag) * bright;
       float tint = hash12(cid * 3.7 + fl);
       vec3 sc = tint < 0.33 ? vec3(0.72, 0.82, 1.) : (tint < 0.8 ? vec3(1., 0.98, 0.94) : vec3(1., 0.82, 0.62));
       col += sc * b;
@@ -753,7 +772,8 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, size * 6, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < spikes; i++) {
+    const nSp = size < Math.min(ctx.canvas.width, ctx.canvas.height) * 0.0028 ? 0 : spikes;
+    for (let i = 0; i < nSp; i++) {
       const a = angle + (i * Math.PI * 2) / spikes;
       const len = size * (i % 2 ? 10 : 14);
       const lg = ctx.createLinearGradient(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
@@ -799,29 +819,32 @@ void main(){
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
   float ca = cos(uAngle), sa = sin(uAngle);
   vec2 p = mat2(ca, sa, -sa, ca) * uv * uScale + uSeed.xy * 40.;
-  vec2 q = vec2(fbm(p, 6), fbm(p + vec2(5.2, 1.3), 6));
-  vec2 r = vec2(fbm(p + 3.2 * q + vec2(1.7, 9.2), 7), fbm(p + 3.2 * q + vec2(8.3, 2.8), 7));
-  float fv = fbm(p + 3.0 * r, 8);
-  float gas = smoothstep(-0.32 + (1. - uDensity) * 0.42, 0.5, fv + 0.35 * length(q) - 0.12);
-  gas = pow(gas, 1.3);
-  float fil = 1. - abs(fbm(p * 1.9 + 2.4 * r + 7.7, 7)) * 2.4;
-  fil = pow(clamp(fil, 0., 1.), 8.);
-  float l1 = exp(-dot(uv - uCore1, uv - uCore1) * 2.6);
-  float l2 = exp(-dot(uv - uCore2, uv - uCore2) * 4.5);
-  float light = 0.22 + 1.7 * l1 + 0.9 * l2;
-  vec3 c = mix(uC1, uC2, smoothstep(-0.35, 0.35, r.x - q.y * 0.5));
-  c = mix(c, uC3, smoothstep(0.15, 0.7, gas * l1) * 0.55);
-  vec3 em = c * gas * light * uGlow * 1.35;
-  em += mix(uC3, uC1, 0.35) * fil * gas * light * 0.55 * uGlow;
-  em += uC3 * l1 * l1 * 0.55 * uGlow * (0.4 + gas);
-  // faint large scale haze
-  em += mix(uC2, uC1, 0.5) * 0.05 * (0.6 + fbm(uv * 1.3 + 3.1, 4)) * uGlow;
-  // dust lanes
-  float dd = fbm(p * 1.35 + r * 1.8 + 31.7, 7);
-  float dust = smoothstep(0.02, 0.28, dd) * uDust;
-  float dustEdge = smoothstep(0.0, 0.08, dd) - smoothstep(0.08, 0.2, dd);
-  em *= 1. - 0.88 * dust;
-  em += uC4 * 0.25 * dustEdge * light * uDust * gas;
+  vec2 q = vec2(fbm(p, 5), fbm(p + vec2(5.2, 1.3), 5));
+  vec2 r = vec2(fbm(p + 2.2 * q + vec2(1.7, 9.2), 6), fbm(p + 2.2 * q + vec2(8.3, 2.8), 6));
+  float fv = fbm(p + 2.4 * r, 7);
+  float thr = -0.28 + (1. - uDensity) * 0.4;
+  // two emission channels, like narrow-band telescope filters
+  float g1 = smoothstep(thr, thr + 0.6, fv + 0.3 * length(q) - 0.1);
+  float g2 = smoothstep(thr + 0.05, thr + 0.7, fbm(p * 0.8 + 1.8 * r.yx + 11.3, 6) + 0.25 * q.x);
+  g1 = pow(g1, 1.6); g2 = pow(g2, 1.8);
+  float gas = max(g1, g2);
+  // wispy filaments
+  float fil = 1. - abs(fbm(p * 2.2 + 2. * r + 7.7, 6)) * 2.6;
+  fil = pow(clamp(fil, 0., 1.), 10.);
+  float l1 = exp(-dot(uv - uCore1, uv - uCore1) * 2.2);
+  float l2 = exp(-dot(uv - uCore2, uv - uCore2) * 4.);
+  float light = 0.3 + 1.8 * l1 + 0.9 * l2;
+  vec3 em = (uC1 * g1 * 1.25 + uC2 * g2 * 1.05) * light * uGlow;
+  em += mix(uC1, uC3, 0.5) * fil * gas * light * 0.7 * uGlow;
+  float core = exp(-dot(uv - uCore1, uv - uCore1) * 30.);
+  em += uC3 * core * (0.12 + gas) * 1.2 * uGlow;
+  em += mix(uC2, uC1, 0.5) * 0.045 * (0.6 + fbm(uv * 1.3 + 3.1, 4)) * uGlow;
+  // dust lanes with soft edges
+  float dd = fbm(p * 1.2 + r * 1.4 + 31.7, 6);
+  float dust = smoothstep(0.04, 0.32, dd) * uDust;
+  float dustEdge = smoothstep(0.0, 0.1, dd) - smoothstep(0.1, 0.24, dd);
+  em *= 1. - 0.9 * dust;
+  em += uC4 * 0.3 * dustEdge * light * uDust * gas;
   vec3 bg = vec3(0.004, 0.005, 0.012) + uC4 * 0.04;
   vec3 stars = starField(uv * 1.2 + uSeed.zw * 9., uStars, 1.1, uSeed.z) * (1. - 0.92 * dust) * (1. - 0.55 * clamp(gas * light, 0., 1.));
   vec3 col = bg + em + stars;
@@ -867,7 +890,7 @@ vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arm
   d.y /= max(cos(tilt), 0.12);
   float r = length(d);
   float th = atan(d.y, d.x);
-  float warp = 0.35 * fbm(d * 3. + uSeed.xy * 10., 4);
+  float warp = 0.6 * fbm(d * 3. + uSeed.xy * 10., 4);
   float k = arms / tan(pitch);
   float ph = arms * th - log(r + 0.02) * k + warp * 3.;
   float arm = pow(0.5 + 0.5 * cos(ph), 2.5);
@@ -878,7 +901,7 @@ vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arm
   float knots = smoothstep(0.18, 0.42, clump) * armSharp * smoothstep(0.08, 0.25, r) * knotsAmt;
   float dustLane = pow(0.5 + 0.5 * cos(ph + 0.75), 9.) * smoothstep(0.06, 0.22, r) * (0.55 + 0.9 * fbm(d * 14. + 4.1, 4));
   vec3 col = uCoreCol * bulge * (1.4 + bulgeAmt * 1.5);
-  col += uArmCol * disk * (0.18 + 1.25 * arm) * (0.75 + 0.6 * clump);
+  col += uArmCol * disk * (0.32 + 1.2 * arm) * (0.7 + 0.7 * clump);
   col += uKnotCol * knots * disk * 3.5;
   col += vec3(1.) * armSharp * disk * 0.25;
   col *= 1. - clamp(dustAmt * dustLane * 1.2, 0., 0.92) * smoothstep(0.0, 0.12, disk);
@@ -964,8 +987,9 @@ uniform vec2 uSpot;
 float ringDensity(float rr){
   float x = (rr - uR1) / (uR2 - uR1);
   if (x < 0. || x > 1.) return 0.;
-  float bands = 0.55 + 0.45 * sin(rr * 90. + gnoise(vec2(rr * 25., uSeed.x * 9.)) * 3.);
-  bands *= 0.6 + 0.4 * gnoise(vec2(rr * 160., 3.1)) + 0.4;
+  float bands = 0.5 + 0.9 * fbm(vec2(rr * 14., uSeed.x * 9.), 6);
+  bands *= 0.75 + 0.25 * sin(rr * 240. + gnoise(vec2(rr * 30., 1.7)) * 4.);
+  bands = clamp(bands, 0.05, 1.);
   float gap = smoothstep(0.015, 0.03, abs(x - 0.62));
   float gap2 = smoothstep(0.006, 0.014, abs(x - 0.82));
   float edge = smoothstep(0., 0.06, x) * smoothstep(1., 0.9, x);
@@ -978,11 +1002,14 @@ vec3 surface(vec3 n, out float spec, out float emiss, out float night){
   if (uType < 0.5) { // gas giant
     float lat = n.y;
     float turb = fbm3(n * vec3(3., 9., 3.) + uSeed.xyz * 5., 6);
-    float b = lat * 7.5 + turb * 1.1;
-    float t1 = 0.5 + 0.5 * sin(b * 3.1);
-    float t2 = 0.5 + 0.5 * sin(b * 7.3 + 1.7);
-    vec3 col = mix(uA, uB, t1);
-    col = mix(col, uC, smoothstep(0.55, 0.95, t2) * 0.6);
+    float eddy = fbm3(n * vec3(5., 26., 5.) + uSeed.zyx * 3., 5);
+    float b = lat * 7.5 + turb * 0.9 + eddy * 0.35;
+    float t1 = 0.5 + 0.5 * sin(b * 2.3);
+    float t2 = 0.5 + 0.5 * sin(b * 5.9 + 1.7);
+    float t3 = fbm(vec2(b * 6., 3.7), 3);
+    vec3 col = mix(uA, uB, smoothstep(0.1, 0.9, t1 * 0.65 + t2 * 0.35));
+    col = mix(col, uC, smoothstep(0.65, 0.98, t2) * 0.45);
+    col *= 0.88 + 0.24 * t3;
     col = mix(col, uD, smoothstep(0.2, 0.5, fbm3(n * vec3(6., 22., 6.) + 3.3, 5)) * 0.35);
     // great storm
     vec2 sp = vec2(atan(n.x, n.z), n.y);
@@ -1412,23 +1439,32 @@ void main(){
     ctx.fill();
   }
   A.draw.pine = drawPine;
-  function drawTree(ctx, t, x, y, size, col) { // lone broadleaf tree silhouette, recursive branches
+  function drawTree(ctx, t, x, y, size, col) { // bare tree silhouette with fine twigs
     const { rng } = t;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     function branch(x0, y0, len, ang, wdt, depth) {
+      const bend = rng.range(-0.25, 0.25);
       const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
-      ctx.lineWidth = wdt;
-      ctx.beginPath(); ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo(x0 + Math.cos(ang + 0.2) * len * 0.5, y0 + Math.sin(ang + 0.2) * len * 0.5, x1, y1);
-      ctx.stroke();
-      if (depth <= 0 || len < size * 0.02) {
-        ctx.beginPath(); ctx.arc(x1, y1, size * rng.range(0.035, 0.07), 0, Math.PI * 2); ctx.fill();
-        return;
+      const cx = x0 + Math.cos(ang + bend) * len * 0.5, cy = y0 + Math.sin(ang + bend) * len * 0.5;
+      ctx.lineWidth = Math.max(0.6, wdt);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+      if (depth <= 0 || wdt < 0.5) return;
+      const k = depth > 5 ? 2 : rng.int(2, 3);
+      for (let i = 0; i < k; i++) {
+        const spread = rng.range(0.25, 0.6) * (i % 2 ? 1 : -1);
+        // branches lean upward and outward
+        let na = ang + spread;
+        na += (-Math.PI / 2 - na) * 0.12;
+        branch(x1, y1, len * rng.range(0.62, 0.8), na, wdt * 0.62, depth - 1);
       }
-      const k = rng.int(2, 3);
-      for (let i = 0; i < k; i++) branch(x1, y1, len * rng.range(0.62, 0.8), ang + rng.range(-0.75, 0.75), wdt * 0.66, depth - 1);
     }
-    branch(x, y, size * 0.32, -Math.PI / 2 + rng.range(-0.08, 0.08), size * 0.05, 6);
+    // trunk with a slight flare at the base
+    ctx.beginPath(); ctx.moveTo(x - size * 0.05, y + 2); ctx.quadraticCurveTo(x - size * 0.02, y - size * 0.1, x - size * 0.012, y - size * 0.22);
+    ctx.lineTo(x + size * 0.012, y - size * 0.22); ctx.quadraticCurveTo(x + size * 0.02, y - size * 0.1, x + size * 0.05, y + 2); ctx.fill();
+    const lean = rng.range(-0.12, 0.12);
+    branch(x, y - size * 0.2, size * 0.2, -Math.PI / 2 + lean, size * 0.024, 8);
+    branch(x, y - size * 0.15, size * 0.16, -Math.PI / 2 + lean - 0.5, size * 0.016, 7);
+    branch(x, y - size * 0.17, size * 0.16, -Math.PI / 2 + lean + 0.5, size * 0.016, 7);
   }
   A.draw.tree = drawTree;
 
@@ -1733,9 +1769,9 @@ vec3 calcNormal(vec3 p, float t){
 
 vec3 sky(vec3 rd){
   float y = max(rd.y, 0.);
-  vec3 c = mix(uSkyHor, uSkyTop, pow(y, 0.45));
+  vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.4, 0., 1.), 0.7));
   float s = max(dot(rd, uSun), 0.);
-  c += uSunCol * pow(s, 6.) * 0.35 + uSunCol * pow(s, 64.) * 0.5;
+  c += uSunCol * pow(s, 8.) * 0.18 + uSunCol * pow(s, 64.) * 0.5;
   c += uSunCol * smoothstep(0.99955, 0.9997, s) * 6.;
   // clouds on a high plane
   if (rd.y > 0.) {
@@ -2075,15 +2111,15 @@ vec3 auroraAt(vec2 uv){
     if (float(c) >= uCurtains) break;
     float fc = float(c);
     float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3;
-    float y0 = uHorizon + 0.1 + 0.12 * fc + 0.16 * fbm(vec2(sx * 0.6, fc * 3.1 + uSeed.y * 10.), 4) + 0.08 * sin(sx * 1.3 + fc);
+    float y0 = uHorizon + 0.12 + 0.1 * fc + 0.28 * fbm(vec2(sx * 0.9, fc * 3.1 + uSeed.y * 10.), 5) + 0.07 * sin(sx * 2.1 + fc * 2.);
     float dy = uv.y - y0;
     if (dy < -0.02) continue;
     float edge = smoothstep(-0.02, 0.012, dy);
     float hgt = uHeight * (0.22 + 0.12 * fbm(vec2(sx * 1.7, fc), 3));
     float fade = exp(-max(dy, 0.) / hgt);
-    float rays = 0.45 + 0.55 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 22., dy * 1.5 + fc * 9.), 4));
+    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9.), 4));
     float fine = 0.7 + 0.3 * gnoise(vec2(sx * 90., dy * 2.));
-    float bright = (0.6 + 0.8 * smoothstep(-0.2, 0.4, fbm(vec2(sx * 1.2 + 3., fc * 1.7), 4)));
+    float bright = 0.15 + 1.4 * smoothstep(-0.25, 0.35, fbm(vec2(sx * 1.4 + 3., fc * 1.7), 4));
     vec3 col = mix(uA1, uA2, smoothstep(0.0, hgt * 1.4, dy));
     col = mix(col, uA3, smoothstep(hgt * 1.2, hgt * 3., dy) * 0.8);
     float lowGlow = exp(-max(dy, 0.) / 0.012) * 0.6;
@@ -2191,9 +2227,9 @@ float waveH(vec2 p){
 }
 vec3 sky(vec3 rd){
   float y = max(rd.y, 0.);
-  vec3 c = mix(uSkyHor, uSkyTop, pow(y, 0.32));
+  vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.34, 0., 1.), 0.75));
   float s = max(dot(rd, uSun), 0.);
-  c += uSunCol * pow(s, 7.) * 0.5 * (1. - y) + uSunCol * pow(s, 60.) * 0.8;
+  c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
   c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
   if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
   vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20.;
@@ -2425,7 +2461,8 @@ void main(){
         const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const nv = v * rng.range(0.55, 1.1);
-        next.push([mx + rng.gauss(0, len * variance * v), my + rng.gauss(0, len * variance * v), nv]);
+        const cl = (g) => Math.max(-len * 0.6, Math.min(len * 0.6, g));
+        next.push([mx + cl(rng.gauss(0, len * variance * v)), my + cl(rng.gauss(0, len * variance * v)), nv]);
       }
       cur = next;
     }
@@ -2444,7 +2481,7 @@ void main(){
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
       const pal = A.getPalette(p.palette, rng);
-      const bg = C.lerp(pal.bg, [250, 247, 240], 0.5);
+      const bg = C.lerp(pal.bg, [250, 247, 240], C.lum(pal.bg) < 0.5 ? 0.94 : 0.5);
       fillBg(ctx, t, bg);
       const inks = pal.inks.filter((c) => C.lum(c) < 0.92);
       ctx.globalCompositeOperation = 'multiply';
@@ -2819,7 +2856,7 @@ void main(){
       P.palette(),
       P.range('sym', 'Symmetry', 6, 32, 16, 1),
       P.range('rings', 'Rings', 4, 16, 9, 1),
-      P.range('size', 'Size', 0.5, 1.4, 0.9),
+      P.range('size', 'Size', 0.5, 1.6, 1.05),
       P.toggle('dark', 'Dark background', true),
       P.toggle('gold', 'Gold ink', false),
     ],
@@ -2845,14 +2882,14 @@ void main(){
         const m = rng.pick(motifs);
         const n = p.sym * (ring > p.rings / 2 && rng.chance(0.5) ? 2 : 1);
         const col = rng.pick(colors), col2 = rng.pick(colors);
-        const lw = u * 0.0018;
+        const lw = u * 0.0028;
         ctx.lineWidth = lw;
         for (let i = 0; i < n; i++) {
           ctx.save();
           ctx.rotate((i / n) * TAU + (ring % 2 ? Math.PI / n : 0));
           const span = (TAU / n) * r1;
           const mid = (r0 + r1) / 2, dr = r1 - r0;
-          ctx.strokeStyle = C.rgba(col); ctx.fillStyle = C.rgba(col, 0.85);
+          ctx.strokeStyle = C.rgba(col); ctx.fillStyle = C.rgba(col, 0.92);
           if (m === 'petal') {
             ctx.beginPath(); ctx.moveTo(r0, 0); ctx.quadraticCurveTo(mid, span * 0.45, r1, 0); ctx.quadraticCurveTo(mid, -span * 0.45, r0, 0); ctx.fill();
             ctx.strokeStyle = C.rgba(col2); ctx.beginPath(); ctx.moveTo(r0 + dr * 0.15, 0); ctx.lineTo(r1 - dr * 0.15, 0); ctx.stroke();
@@ -2866,7 +2903,7 @@ void main(){
             ctx.beginPath(); ctx.moveTo(r0, -span * 0.35); ctx.lineTo(r1, 0); ctx.lineTo(r0, span * 0.35); ctx.closePath(); ctx.fill();
             ctx.fillStyle = C.rgba(bg, 0.7); ctx.beginPath(); ctx.moveTo(r0, -span * 0.15); ctx.lineTo(r0 + dr * 0.6, 0); ctx.lineTo(r0, span * 0.15); ctx.closePath(); ctx.fill();
           } else if (m === 'leaf') {
-            ctx.beginPath(); ctx.moveTo(r0, 0); ctx.bezierCurveTo(mid, span * 0.6, r1, span * 0.1, r1, 0); ctx.bezierCurveTo(r1, -span * 0.1, mid, -span * 0.6, r0, 0); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(r0, 0); ctx.bezierCurveTo(mid, span * 0.6, r1, span * 0.1, r1, 0); ctx.bezierCurveTo(r1, -span * 0.1, mid, -span * 0.6, r0, 0); ctx.globalAlpha = 0.35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
             ctx.beginPath(); ctx.moveTo(r0, 0); ctx.quadraticCurveTo(mid, span * 0.1, r1, 0); ctx.stroke();
           } else if (m === 'beads') {
             for (let b = 0; b < 3; b++) { ctx.beginPath(); ctx.arc(r0 + dr * (0.2 + b * 0.3), 0, Math.min(dr * 0.1, span * 0.18) * (1 - b * 0.2), 0, TAU); ctx.fill(); }
@@ -4145,6 +4182,157 @@ void main(){
 
 </script>
 <script>
+/* Aether — turn a short description into a style, settings, effect and size (simple keyword matching, offline) */
+(function () {
+  'use strict';
+  const A = window.Aether;
+  const TAGS = {
+    nebula: 'nebula nebulae cosmic gas cloud clouds hubble interstellar colorful-space cosmos deep-space',
+    galaxy: 'galaxy galaxies spiral andromeda',
+    planet: 'planet planets saturn jupiter rings ringed world earth exoplanet alien-world',
+    blackhole: 'black-hole blackhole wormhole event-horizon gravity singularity accretion',
+    milkyway: 'milky-way milkyway night-sky starry stars astrophotography camping stargazing',
+    moon: 'moon lunar eclipse crescent full-moon moonrise',
+    alpine: 'mountain mountains alps alpine peak peaks snow snowy lake valley glacier above-the-clouds summit 3d landscape',
+    dunes: 'desert dunes dune sand sahara arabian',
+    layers: 'layered layers ridges minimal-mountains misty-mountains silhouette hills-layers',
+    aurora: 'aurora auroras northern-lights borealis arctic polar lapland iceland',
+    ocean: 'ocean sea beach waves horizon seascape tropical',
+    forest: 'forest forests trees woods pine pines fog foggy',
+    flow: 'flow lines strings threads hair currents',
+    watercolor: 'watercolor watercolour splash blot blots pigment',
+    ink: 'ink chinese japanese zen brush shan-shui asian sumi-e',
+    papercut: 'paper papercut paper-cut cutout origami craft',
+    lowpoly: 'low-poly lowpoly polygon polygons triangles crystal faceted',
+    glass: 'stained-glass stained cathedral church window rose-window',
+    mandala: 'mandala mandalas ornament symmetric symmetry kaleidoscope',
+    bauhaus: 'bauhaus geometric shapes modernist mid-century',
+    aura: 'gradient gradients aura soft blur blurry pastel mesh',
+    marble: 'marble stone agate liquid fluid malachite lapis',
+    topo: 'topographic topography map contour contours',
+    synthwave: 'synthwave retro 80s eighties vaporwave outrun neon-grid retrowave',
+    silk: 'silk satin fabric cloth drapery folds',
+    fractal: 'fractal fractals julia mandelbrot infinite psychedelic',
+    circles: 'circles bubbles dots packing',
+    bokeh: 'bokeh lights fairy-lights festive christmas holiday sparkle sparkles',
+    blossom: 'cherry blossom blossoms sakura flowers flower spring branch plum',
+    city: 'city skyline urban buildings skyscrapers downtown metropolis',
+    hills: 'hills countryside tuscany fields farm meadow lavender-fields village rolling',
+  };
+  const SYN = {
+    pink: ['rose', 'sakura', 'pink', 'candy', 'peach', 'orchid', 'rose quartz'],
+    purple: ['violet', 'iris', 'lavender', 'orchid', 'plasma', 'vapor', 'rose', 'orion'],
+    violet: ['violet', 'iris', 'lavender', 'orchid'],
+    blue: ['blue', 'ocean', 'sapphire', 'ice', 'lagoon', 'arctic', 'blueprint', 'lapis', 'deep night', 'blue hour', 'mist'],
+    teal: ['teal', 'lagoon', 'cosmic teal', 'teal dusk', 'ocean', 'mint'],
+    gold: ['golden', 'gold', 'citrus', 'amber', 'summer gold', 'golden hour'],
+    golden: ['golden', 'gold', 'golden hour', 'golden morning'],
+    yellow: ['citrus', 'gold', 'golden'],
+    orange: ['ember', 'inferno', 'sunset', 'autumn', 'fire', 'agate', 'golden'],
+    red: ['crimson', 'ember', 'inferno', 'fire', 'red'],
+    green: ['emerald', 'forest', 'mint', 'malachite', 'matrix', 'classic green', 'spring', 'emerald & rose'],
+    night: ['night', 'moonlight', 'moonlit', 'midnight', 'deep night', 'night ink', 'only sky'],
+    dark: ['night', 'nero', 'midnight', 'deep night', 'moonlight'],
+    sunset: ['sunset', 'dusk', 'golden hour', 'alpenglow', 'pink dusk', 'twilight', 'ember'],
+    dusk: ['dusk', 'twilight', 'pink dusk', 'blue hour', 'teal dusk'],
+    morning: ['sunrise', 'golden morning', 'morning teal', 'spring'],
+    sunrise: ['sunrise', 'golden morning'],
+    noon: ['midday', 'tropical noon'],
+    day: ['midday', 'tropical noon'],
+    winter: ['winter', 'snow', 'ice', 'arctic', 'smoke'],
+    snowy: ['winter', 'snow'],
+    moonlight: ['moonlit', 'moonlight', 'night'], moonlit: ['moonlit', 'moonlight'], moon: ['moonlit', 'moonlight'],
+    snow: ['winter', 'snow', 'arctic'],
+    autumn: ['autumn'], fall: ['autumn'],
+    spring: ['spring', 'sakura'],
+    storm: ['storm', 'moody', 'violet storm'], stormy: ['storm', 'moody'], moody: ['moody', 'storm', 'smoke'],
+    neon: ['neon', 'outrun', 'vapor', 'electric'],
+    white: ['white', 'carrara', 'white plum', 'pearl', 'ink', 'mist'],
+    black: ['nero', 'night', 'mono', 'monochrome'],
+    fire: ['fire', 'inferno', 'ember'], hot: ['inferno', 'fire', 'ember'],
+    ice: ['ice', 'arctic'], cold: ['ice', 'arctic', 'winter'],
+    pastel: ['pastel', 'candy', 'pastel dream', 'peach'],
+    lake: ['lake', 'mountain lake', 'lake reflection', 'reflection'],
+    clouds: ['sea of clouds'], cloud: ['sea of clouds'],
+    tree: ['lone tree'], forest: ['pine forest'],
+    eclipse: ['eclipse', 'diamond ring'], crescent: ['crescent'], full: ['full moon'],
+    rings: ['yes'], earth: ['living world'], gas: ['gas giant'], lava: ['lava world'],
+    red_planet: ['desert world'], mars: ['desert world'],
+    canyon: ['canyon'],
+    christmas: ['holiday'], city: ['city night'],
+  };
+  const EFFECTS = { oil: 'oil', painting: 'oil', painted: 'oil', impressionist: 'oil', pixel: 'pixel', pixels: 'pixel', '8-bit': 'pixel', retro_game: 'pixel', sketch: 'sketch', pencil: 'sketch', drawing: 'sketch', halftone: 'halftone', comic: 'halftone', 'pop-art': 'halftone', print: 'poster', poster: 'poster', 'screen-print': 'poster', mosaic: 'mosaic', tiles: 'mosaic' };
+  const FORMATS = { phone: 'phone', mobile: 'phone', iphone: 'phone', android: 'phone', lockscreen: 'phone', desktop: 'desktop', laptop: 'desktop', monitor: 'desktop', tablet: 'tablet', ipad: 'tablet', square: 'square', instagram: 'square', ultrawide: 'ultra', poster: 'poster' };
+
+  function tokens(text) {
+    const words = text.toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/).filter(Boolean);
+    const out = new Set(words);
+    for (let i = 0; i < words.length - 1; i++) out.add(words[i] + '-' + words[i + 1]);
+    for (let i = 0; i < words.length - 2; i++) out.add(words[i] + '-' + words[i + 1] + '-' + words[i + 2]);
+    return { words, set: out };
+  }
+  const stem = (w) => w.replace(/(ies)$/, 'y').replace(/(es|s)$/, '');
+
+  A.describe = function (text, rng) {
+    const { words, set } = tokens(text);
+    const stems = new Set([...set].map(stem));
+    // 1. style
+    let best = null, bestScore = 0;
+    for (const id in TAGS) {
+      if (!A.byId(id)) continue;
+      const tags = TAGS[id].split(' ');
+      let sc = 0;
+      for (const tg of tags) if (set.has(tg) || stems.has(stem(tg))) sc += tg.includes('-') ? 2.5 : 1;
+      sc += rng.random() * 0.01;
+      if (sc > bestScore) { bestScore = sc; best = id; }
+    }
+    // "painting of a galaxy" etc: an effect word with no style word keeps the style random
+    if (!best) best = rng.pick(A.generators).id;
+    const gen = A.byId(best);
+    // 2. settings: choose select options whose labels match the description
+    const params = {};
+    const own = new Set(TAGS[best] ? TAGS[best].split(' ') : []);
+    const pw = words.filter((w) => !own.has(w) && !own.has(stem(w)));
+    for (const p of gen.params || []) {
+      if (p.type === 'select') {
+        let pick = null, ps = 0;
+        for (const o of p.options) {
+          const label = o.label.toLowerCase();
+          if (o.value === 'auto') continue;
+          let sc = 0;
+          for (let wi = 0; wi < pw.length; wi++) {
+            const w = pw[wi];
+            if (w.length > 2 && label.split(/[\s&]+/).includes(w)) sc += 1.5 + 0.1 / (wi + 1);
+            const syn = SYN[w];
+            if (syn) for (const sname of syn) if (label === sname || label.includes(sname)) { sc += label === sname ? 1.2 : 0.8; break; }
+          }
+          if (sc > ps) { ps = sc; pick = o.value; }
+        }
+        if (pick !== null) params[p.key] = pick;
+      } else if (p.type === 'toggle') {
+        const lab = p.label.toLowerCase();
+        for (const w of words) if (w.length > 3 && lab.includes(w)) params[p.key] = !/^(no|without)$/.test(words[words.indexOf(w) - 1] || '');
+      } else if (p.type === 'range') {
+        const lab = p.label.toLowerCase().split(' ')[0];
+        const i = words.findIndex((w) => stem(w) === stem(lab));
+        if (i > 0) {
+          const prev = words[i - 1];
+          if (/^(more|many|lots|big|bigger|large|huge|strong|bright|tall|thick)$/.test(prev)) params[p.key] = p.min + (p.max - p.min) * 0.85;
+          if (/^(less|few|fewer|small|smaller|tiny|subtle|soft|thin|no)$/.test(prev)) params[p.key] = p.min + (p.max - p.min) * 0.15;
+        }
+      }
+    }
+    // 3. effect and format
+    let effect = 'none';
+    for (const w of set) { const k = w.replace(/-/g, '_'); if (EFFECTS[w]) effect = EFFECTS[w]; else if (EFFECTS[k]) effect = EFFECTS[k]; }
+    let format = null;
+    for (const w of words) if (FORMATS[w]) format = FORMATS[w];
+    return { gen: best, params, effect, format, matched: bestScore >= 1 };
+  };
+})();
+
+</script>
+<script>
 /* Aether — user interface */
 (function () {
   'use strict';
@@ -4463,6 +4651,40 @@ void main(){
     scheduleRender(0, true);
   }
   function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
+
+  /* ---------- options grid: render several seeds small and let the person pick ---------- */
+  let optToken = 0;
+  async function showOptions() {
+    const dlg = $('dlgOptions');
+    if (!dlg.open) dlg.showModal();
+    const my = ++optToken;
+    const [ew, eh] = exportDims();
+    const grid = $('optGrid');
+    grid.style.setProperty('--ar', ew + '/' + eh);
+    const n = 8;
+    const seeds = Array.from({ length: n }, () => A.newSeed());
+    grid.innerHTML = seeds.map((sd) => `<button class="loading" data-seed="${sd}" aria-label="Use this variation"></button>`).join('');
+    const k = 360 / Math.max(ew, eh);
+    const w = Math.round(ew * k), h = Math.round(eh * k);
+    for (const sd of seeds) {
+      if (my !== optToken || !dlg.open) return;
+      while (busy) await new Promise((r) => setTimeout(r, 120));
+      try {
+        const cv = await A.render({ gen: S.gen, seed: sd, params: S.params, fx: S.fx, w, h, isCancelled: () => my !== optToken || !dlg.open });
+        const btn = grid.querySelector(`[data-seed="${sd}"]`);
+        if (cv && btn) { btn.classList.remove('loading'); btn.appendChild(cv); }
+      } catch (e) { console.warn(e); }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  $('optGrid').onclick = (e) => {
+    const b = e.target.closest('[data-seed]'); if (!b) return;
+    optToken++;
+    $('dlgOptions').close();
+    S.seed = b.dataset.seed; $('seed').value = S.seed; scheduleRender(0, true);
+  };
+  $('optMore').onclick = showOptions;
+  $('dlgOptions').addEventListener('close', () => { optToken++; });
   function surprise() {
     const r = A.rng(A.newSeed());
     const g = r.pick(A.generators.filter((g) => GL_OK || !g.gl));
@@ -4542,6 +4764,7 @@ void main(){
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;
   $('btnSurprise').onclick = surprise;
+  $('btnOptions').onclick = showOptions;
   $('btnDownload').onclick = download;
   $('btnFav').onclick = toggleFav;
   $('btnBack').onclick = () => goHistory(-1);
@@ -4564,6 +4787,7 @@ void main(){
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'n') { e.preventDefault(); newVariation(); }
     else if (k === 's' || k === 'r') surprise();
+    else if (k === 'o') showOptions();
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
@@ -4574,6 +4798,28 @@ void main(){
   });
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layoutFrame(); scheduleRender(0); }, 200); });
+
+  /* ---------- describe your picture ---------- */
+  const IDEAS = ['pink sunset over the ocean', 'snowy peaks above the clouds', 'neon city at night', 'oil painting of a galaxy', 'northern lights over a lake', 'cherry blossoms in the moonlight', 'golden desert dunes', 'black and gold marble', 'retro synthwave for my phone', 'total eclipse', 'pencil sketch of mountains', 'lavender fields'];
+  function renderIdeas() {
+    const r = A.rng(A.newSeed());
+    $('ideas').innerHTML = r.shuffle(IDEAS).slice(0, 3).map((t) => `<button type="button" data-idea="${t}">${t}</button>`).join('');
+  }
+  function runDescribe(text) {
+    text = text.trim(); if (!text) return;
+    const r = A.rng(A.newSeed());
+    const d = A.describe(text, r);
+    if (!GL_OK && A.byId(d.gen).gl) { toast('That style needs 3D graphics, which this browser has turned off.'); return; }
+    S.fx.effect = d.effect;
+    if (d.format) { S.format = d.format; store.set('format', S.format); buildSizeControls(); layoutFrame(); }
+    const g = A.byId(d.gen);
+    S.cat = g.category; buildTabs(); buildCards();
+    S.gen = null; // force a fresh selection so look defaults apply
+    selectGen(d.gen, { newSeed: true, params: d.params });
+    toast(d.matched ? `Painting “${text}” as ${g.name}` : `No exact match, so here is a ${g.name} to start from`);
+  }
+  $('askForm').onsubmit = (e) => { e.preventDefault(); runDescribe($('ask').value); $('ask').blur(); };
+  $('ideas').onclick = (e) => { const b = e.target.closest('[data-idea]'); if (!b) return; $('ask').value = b.dataset.idea; runDescribe(b.dataset.idea); renderIdeas(); };
 
   /* ---------- start ---------- */
   function init() {
@@ -4587,6 +4833,7 @@ void main(){
     buildTabs(); buildCards();
     selectGen(start, { newSeed: !seed, seed });
     syncFavButton();
+    renderIdeas();
     setTimeout(makeThumbs, 400);
   }
   window.AetherApp = { S, selectGen, newVariation, surprise, download, exportDims, renderPreview };

@@ -316,6 +316,40 @@
     scheduleRender(0, true);
   }
   function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
+
+  /* ---------- options grid: render several seeds small and let the person pick ---------- */
+  let optToken = 0;
+  async function showOptions() {
+    const dlg = $('dlgOptions');
+    if (!dlg.open) dlg.showModal();
+    const my = ++optToken;
+    const [ew, eh] = exportDims();
+    const grid = $('optGrid');
+    grid.style.setProperty('--ar', ew + '/' + eh);
+    const n = 8;
+    const seeds = Array.from({ length: n }, () => A.newSeed());
+    grid.innerHTML = seeds.map((sd) => `<button class="loading" data-seed="${sd}" aria-label="Use this variation"></button>`).join('');
+    const k = 360 / Math.max(ew, eh);
+    const w = Math.round(ew * k), h = Math.round(eh * k);
+    for (const sd of seeds) {
+      if (my !== optToken || !dlg.open) return;
+      while (busy) await new Promise((r) => setTimeout(r, 120));
+      try {
+        const cv = await A.render({ gen: S.gen, seed: sd, params: S.params, fx: S.fx, w, h, isCancelled: () => my !== optToken || !dlg.open });
+        const btn = grid.querySelector(`[data-seed="${sd}"]`);
+        if (cv && btn) { btn.classList.remove('loading'); btn.appendChild(cv); }
+      } catch (e) { console.warn(e); }
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+  $('optGrid').onclick = (e) => {
+    const b = e.target.closest('[data-seed]'); if (!b) return;
+    optToken++;
+    $('dlgOptions').close();
+    S.seed = b.dataset.seed; $('seed').value = S.seed; scheduleRender(0, true);
+  };
+  $('optMore').onclick = showOptions;
+  $('dlgOptions').addEventListener('close', () => { optToken++; });
   function surprise() {
     const r = A.rng(A.newSeed());
     const g = r.pick(A.generators.filter((g) => GL_OK || !g.gl));
@@ -395,6 +429,7 @@
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;
   $('btnSurprise').onclick = surprise;
+  $('btnOptions').onclick = showOptions;
   $('btnDownload').onclick = download;
   $('btnFav').onclick = toggleFav;
   $('btnBack').onclick = () => goHistory(-1);
@@ -417,6 +452,7 @@
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'n') { e.preventDefault(); newVariation(); }
     else if (k === 's' || k === 'r') surprise();
+    else if (k === 'o') showOptions();
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
@@ -427,6 +463,28 @@
   });
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layoutFrame(); scheduleRender(0); }, 200); });
+
+  /* ---------- describe your picture ---------- */
+  const IDEAS = ['pink sunset over the ocean', 'snowy peaks above the clouds', 'neon city at night', 'oil painting of a galaxy', 'northern lights over a lake', 'cherry blossoms in the moonlight', 'golden desert dunes', 'black and gold marble', 'retro synthwave for my phone', 'total eclipse', 'pencil sketch of mountains', 'lavender fields'];
+  function renderIdeas() {
+    const r = A.rng(A.newSeed());
+    $('ideas').innerHTML = r.shuffle(IDEAS).slice(0, 3).map((t) => `<button type="button" data-idea="${t}">${t}</button>`).join('');
+  }
+  function runDescribe(text) {
+    text = text.trim(); if (!text) return;
+    const r = A.rng(A.newSeed());
+    const d = A.describe(text, r);
+    if (!GL_OK && A.byId(d.gen).gl) { toast('That style needs 3D graphics, which this browser has turned off.'); return; }
+    S.fx.effect = d.effect;
+    if (d.format) { S.format = d.format; store.set('format', S.format); buildSizeControls(); layoutFrame(); }
+    const g = A.byId(d.gen);
+    S.cat = g.category; buildTabs(); buildCards();
+    S.gen = null; // force a fresh selection so look defaults apply
+    selectGen(d.gen, { newSeed: true, params: d.params });
+    toast(d.matched ? `Painting “${text}” as ${g.name}` : `No exact match, so here is a ${g.name} to start from`);
+  }
+  $('askForm').onsubmit = (e) => { e.preventDefault(); runDescribe($('ask').value); $('ask').blur(); };
+  $('ideas').onclick = (e) => { const b = e.target.closest('[data-idea]'); if (!b) return; $('ask').value = b.dataset.idea; runDescribe(b.dataset.idea); renderIdeas(); };
 
   /* ---------- start ---------- */
   function init() {
@@ -440,6 +498,7 @@
     buildTabs(); buildCards();
     selectGen(start, { newSeed: !seed, seed });
     syncFavButton();
+    renderIdeas();
     setTimeout(makeThumbs, 400);
   }
   window.AetherApp = { S, selectGen, newVariation, surprise, download, exportDims, renderPreview };

@@ -44,6 +44,11 @@ aside{background:var(--panel);overflow:auto;scrollbar-width:thin}
 .right{border-left:1px solid var(--line);padding:14px 16px 24px}
 h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-spacing:.2px}
 h2:first-child{margin-top:2px}
+.ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
+.askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
+.btn.sm{min-height:44px;padding:0 14px}
+.ideas{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.ideas button{border:1px dashed var(--line);background:transparent;border-radius:99px;padding:5px 10px;font-size:12.5px;color:var(--muted)}
+.ideas button:hover{color:var(--ink);border-style:solid}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--panel2);padding:4px;border-radius:11px}
 .tabs button{border:0;background:transparent;border-radius:8px;min-height:36px;font-size:14px;color:var(--muted)}
 .tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -112,6 +117,12 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 .dlg-h{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
 .dlg-h h3{margin:0;font-size:18px;font-weight:600}
 .dlg-b{padding:18px;overflow:auto}
+dialog.opts{width:min(1100px,96vw)}
+.optgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.optgrid button{border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--panel2);aspect-ratio:var(--ar,16/9);outline:2px solid transparent;outline-offset:2px;transition:transform .15s}
+.optgrid button:hover{transform:translateY(-2px);outline-color:var(--accent)}
+.optgrid button.loading{background-image:linear-gradient(100deg,transparent 30%,rgba(127,127,127,.12) 50%,transparent 70%);background-size:200% 100%;animation:sh 1.3s linear infinite}
+.optgrid canvas{width:100%;height:100%;display:block}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
 .gal figure{margin:0;position:relative}
 .gal img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block;cursor:pointer;background:var(--panel2)}
@@ -159,7 +170,12 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   </header>
 
   <aside class="left" aria-label="Styles">
-    <h2>Choose a style</h2>
+    <form class="ask" id="askForm" autocomplete="off">
+      <label for="ask" class="lb2">Describe your picture</label>
+      <div class="askrow"><input id="ask" placeholder="e.g. pink sunset over the ocean" enterkeyhint="go"><button class="btn primary sm" aria-label="Create">Go</button></div>
+      <div class="ideas" id="ideas"></div>
+    </form>
+    <h2>Or choose a style</h2>
     <div class="tabs" role="tablist" id="tabs"></div>
     <div class="cards" id="cards"></div>
   </aside>
@@ -176,6 +192,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
     <div class="actions">
       <button class="btn icon" id="btnBack" title="Previous (←)" aria-label="Previous"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
       <button class="btn primary" id="btnNew" title="New variation (Space)"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>New variation</button>
+      <button class="btn icon" id="btnOptions" title="Show me 8 options to pick from (O)" aria-label="Show options"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
       <button class="btn" id="btnSurprise" title="Surprise me: random style and settings (S)" aria-label="Surprise me"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="t">Surprise me</span></button>
       <button class="btn icon" id="btnFav" title="Save to favorites (F)" aria-label="Save to favorites" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Download</span></button>
@@ -217,6 +234,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   <p>Pick a style on the left. Press <b>New variation</b> until you love what you see, fine-tune it with the sliders, then <b>Download</b>. Every picture is painted from scratch in your browser — nothing is uploaded.</p>
   <div class="keys">
     <kbd>Space</kbd><span>New variation</span>
+    <kbd>O</kbd><span>Show 8 options side by side and pick one</span>
     <kbd>S</kbd><span>Surprise me (random style and settings)</span>
     <kbd>D</kbd><span>Download in full quality</span>
     <kbd>F</kbd><span>Save to favorites</span>
@@ -231,6 +249,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
   <div class="export-p"><i id="expBar"></i></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
+<dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
 <dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -242,6 +261,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 <script src="js/gen-abstract.js"></script>
 <script src="js/gen-extra.js"></script>
 <script src="js/effects.js"></script>
+<script src="js/describe.js"></script>
 <script src="js/app.js"></script>
 <!--/SCRIPTS-->
 </body>
