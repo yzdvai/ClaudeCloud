@@ -44,6 +44,7 @@ aside{background:var(--panel);overflow:auto;scrollbar-width:thin}
 .right{border-left:1px solid var(--line);padding:14px 16px 24px}
 h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-spacing:.2px}
 h2:first-child{margin-top:2px}
+details.colors{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:0 12px}details.colors summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font-size:14px}details.colors[open]{padding-bottom:4px}
 .ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
 .askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
 .btn.sm{min-height:44px;padding:0 14px}
@@ -220,6 +221,13 @@ dialog.opts{width:min(1100px,96vw)}
     <h2>Finish</h2>
     <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
     <div class="ctl" id="effAmtWrap" hidden><label for="fxAmt">Effect size <output id="oAmt"></output></label><input type="range" id="fxAmt" min="0" max="1" step="0.01"></div>
+    <div class="ctl"><label for="fxGlow">Glow <output id="oGlow"></output></label><input type="range" id="fxGlow" min="0" max="1" step="0.01"></div>
+    <details class="colors"><summary>Adjust colors</summary>
+      <div class="ctl"><label for="fxBright">Brightness <output id="oBright"></output></label><input type="range" id="fxBright" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxContrast">Contrast <output id="oContrast"></output></label><input type="range" id="fxContrast" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxSat">Saturation <output id="oSat"></output></label><input type="range" id="fxSat" min="-1" max="1" step="0.01"></div>
+      <div class="ctl"><label for="fxWarm">Warmth <output id="oWarm"></output></label><input type="range" id="fxWarm" min="-1" max="1" step="0.01"></div>
+    </details>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>
 
@@ -258,6 +266,7 @@ dialog.opts{width:min(1100px,96vw)}
 (function () {
   'use strict';
   const A = (window.Aether = window.Aether || {});
+  A.VERSION = '1.2';
   A.generators = [];
   A.register = (g) => { g.gl = /\.shade\(/.test(String(g.render)); A.generators.push(g); return g; };
   A.byId = (id) => A.generators.find((g) => g.id === id);
@@ -563,10 +572,16 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     GL.progs.set(frag, entry);
     return entry;
   }
-  function setUniform(gl, entry, name, v) {
+  function setUniform(gl, entry, name, v, texUnits) {
     let loc = entry.locs.get(name);
     if (loc === undefined) { loc = gl.getUniformLocation(entry.pr, name); entry.locs.set(name, loc); }
     if (loc === null) return;
+    if (v && v.tex) { // a texture uploaded for this shade call
+      const unit = texUnits.indexOf(v.tex);
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, v.tex);
+      gl.uniform1i(loc, unit);
+      return;
+    }
     if (typeof v === 'number') gl.uniform1f(loc, v);
     else if (typeof v === 'boolean') gl.uniform1f(loc, v ? 1 : 0);
     else if (v.length === 2) gl.uniform2fv(loc, v);
@@ -584,6 +599,25 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     const nx = Math.ceil(W / tile), ny = Math.ceil(H / tile);
     const total = nx * ny;
     let done = 0;
+    // canvases passed as uniforms become textures (sampled with v = 0 at the bottom, like gl_FragCoord)
+    const texUnits = [], u2 = {};
+    for (const k in uniforms) {
+      const v = uniforms[k];
+      if (v && (v instanceof HTMLCanvasElement || (window.ImageBitmap && v instanceof ImageBitmap))) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        texUnits.push(tex); u2[k] = { tex };
+      } else u2[k] = v;
+    }
+    uniforms = u2;
+    try {
     for (let ty = 0; ty < ny; ty++) {
       for (let tx = 0; tx < nx; tx++) {
         if (job.cancelled()) return;
@@ -597,7 +631,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         setUniform(gl, entry, 'uRes', [W, H]);
         setUniform(gl, entry, 'uOff', [x0, H - y0 - th]);
-        for (const k in uniforms) setUniform(gl, entry, k, uniforms[k]);
+        for (const k in uniforms) setUniform(gl, entry, k, uniforms[k], texUnits);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         ctx.save();
         ctx.globalCompositeOperation = job.composite || 'source-over';
@@ -607,6 +641,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
         if (total > 1) { job.progress(done / total); await job.yield(); }
       }
     }
+    } finally { for (const tex of texUnits) gl.deleteTexture(tex); }
   };
 
   /* ---------- 2D drawing helpers ---------- */
@@ -653,7 +688,52 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
   };
 
   /* ---------- finishing touches ---------- */
+  function colorAdjust(ctx, w, h, fx) {
+    const br = fx.bright || 0, co = fx.contrast || 0, sa = fx.sat || 0, wa = fx.warm || 0;
+    if (!br && !co && !sa && !wa) return;
+    const expo = Math.pow(2, br * 0.9), con = 1 + co * 0.6, sat = 1 + sa, warm = wa * 22;
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i++) lut[i] = (i * expo - 128) * con + 128;
+    const strip = 256;
+    for (let y = 0; y < h; y += strip) {
+      const hh = Math.min(strip, h - y);
+      const id = ctx.getImageData(0, y, w, hh), d = id.data;
+      for (let k = 0; k < d.length; k += 4) {
+        let r = lut[d[k]] + warm, g = lut[d[k + 1]] + warm * 0.25, b = lut[d[k + 2]] - warm;
+        if (sat !== 1) { const l = 0.2126 * r + 0.7152 * g + 0.0722 * b; r = l + (r - l) * sat; g = l + (g - l) * sat; b = l + (b - l) * sat; }
+        d[k] = r; d[k + 1] = g; d[k + 2] = b;
+      }
+      ctx.putImageData(id, 0, y);
+    }
+  }
+  function bloom(ctx, w, h, amount) {
+    if (!(amount > 0)) return;
+    const mk = (cw, ch) => { const c = document.createElement('canvas'); c.width = Math.max(2, Math.round(cw)); c.height = Math.max(2, Math.round(ch)); return c; };
+    const a = mk(w / 6, h / 6), ax = a.getContext('2d', { willReadFrequently: true });
+    ax.imageSmoothingQuality = 'high';
+    ax.drawImage(ctx.canvas, 0, 0, a.width, a.height);
+    // keep only the bright parts
+    const id = ax.getImageData(0, 0, a.width, a.height), d = id.data;
+    for (let k = 0; k < d.length; k += 4) {
+      const l = (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+      const f = Math.max(0, (l - 0.55) / 0.45);
+      d[k] *= f; d[k + 1] *= f; d[k + 2] *= f;
+    }
+    ax.putImageData(id, 0, 0);
+    // blur by repeated down- and up-scaling, then add two radii of glow
+    const b1 = mk(a.width / 4, a.height / 4), b2 = mk(a.width / 16, a.height / 16);
+    b1.getContext('2d').drawImage(a, 0, 0, b1.width, b1.height);
+    b2.getContext('2d').drawImage(b1, 0, 0, b2.width, b2.height);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = Math.min(1, amount * 0.9); ctx.drawImage(b1, 0, 0, w, h);
+    ctx.globalAlpha = Math.min(1, amount * 0.7); ctx.drawImage(b2, 0, 0, w, h);
+    ctx.restore();
+  }
   A.finish = function (ctx, w, h, fx, rng) {
+    colorAdjust(ctx, w, h, fx);
+    bloom(ctx, w, h, fx.glow || 0);
     if (fx.vignette > 0) {
       const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.hypot(w, h) * 0.6);
       g.addColorStop(0, 'rgba(0,0,0,0)');
@@ -3902,6 +3982,252 @@ void main(){
   });
 })();
 
+/* ============================ RAINY WINDOW ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P;
+  const RAIN_FS = `
+uniform sampler2D uSharp, uBlur;
+uniform float uDensity, uFog, uSize, uTrails;
+uniform vec3 uFogCol;
+// one layer of static droplets: xy = position inside the drop (-1..1), z = coverage, w = drop radius
+vec4 dropLayer(vec2 uv, float cell, float seed, float chance){
+  vec2 g = uv / cell;
+  vec2 id = floor(g);
+  vec4 best = vec4(0.);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    vec2 c = id + vec2(x, y);
+    vec3 h = hash32(c + seed * 31.7);
+    if (h.z > chance) continue;
+    vec2 ctr = (c + 0.2 + 0.6 * h.xy) * cell;
+    float r = cell * mix(0.08, 0.38, pow(hash12(c * 1.37 + seed), 2.)) * uSize;
+    vec2 d = (uv - ctr) / r;
+    d.y *= 0.92 + 0.1 * h.x;
+    float l = length(d);
+    if (l < 1.) {
+      float m = smoothstep(1., 1. - min(0.5, 2.5 / (r * uRes.y)), l);
+      if (m > best.z) best = vec4(d, m, r);
+    }
+  }
+  return best;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  vec2 tc = fc / uRes;
+  // running drops leave clear trails down the glass
+  float trail = 0.;
+  vec4 run = vec4(0.);
+  float cols = 14.;
+  float cx = uv.x * cols;
+  float ci = floor(cx);
+  float ch = hash12(vec2(ci, uSeed.x * 50.));
+  if (ch < uTrails) {
+    float wob = sin(uv.y * 18. + ch * 40.) * 0.08 + gnoise(vec2(uv.y * 6., ci)) * 0.12;
+    float xx = fract(cx) - 0.5 - wob;
+    float dropY = mix(-0.5, 0.5, hash12(vec2(ci, 7.3 + uSeed.y * 9.)));
+    float tw = 0.1 + 0.08 * ch;
+    trail = smoothstep(tw, tw * 0.4, abs(xx)) * step(dropY, uv.y) * smoothstep(dropY + 0.9, dropY, uv.y);
+    float R = 0.018 * uSize * (0.8 + 0.6 * ch);
+    vec2 dd = vec2(xx / cols, (uv.y - dropY) * 0.8) / R;
+    float l = length(dd);
+    if (l < 1.) run = vec4(dd, smoothstep(1., 0.85, l), R);
+  }
+  vec4 big = dropLayer(uv, 0.07, 1. + uSeed.z, 0.35 * uDensity);
+  vec4 small = dropLayer(uv, 0.022, 2. + uSeed.w, 0.75 * uDensity);
+  vec4 tiny = dropLayer(uv, 0.009, 3. + uSeed.x, 0.6 * uDensity);
+  small.z *= 1. - trail * 0.85; tiny.z *= 1. - trail;
+  vec4 drop = run.z > 0. ? run : (big.z > 0. ? big : (small.z > 0. ? small : tiny));
+  // misted glass outside the drops, clearer in the trails
+  vec3 bg = texture(uBlur, tc).rgb;
+  float fog = uFog * (1. - trail * 0.7);
+  bg = mix(bg, uFogCol + bg * 0.6, fog * 0.35);
+  vec3 col = bg;
+  if (drop.z > 0.) {
+    vec2 d = drop.xy;
+    float l = length(d);
+    // a drop is a tiny lens: it shows a wider, upside-down view of the scene
+    vec2 off = -d * (0.035 + drop.w * 2.5) * vec2(uRes.y / uRes.x, 1.);
+    off.y -= 0.02 * drop.w * 20.;
+    vec3 inside = texture(uSharp, clamp(tc + off, 0.001, 0.999)).rgb * 1.12 + 0.015;
+    float rim = smoothstep(0.55, 1., l);
+    inside *= 1. - rim * 0.55;
+    // light gathers at the lower edge; a small glint near the top
+    inside += bg * smoothstep(0.6, 0.95, l) * smoothstep(0.2, -0.6, d.y) * 0.6;
+    float glint = smoothstep(0.22, 0.05, length(d - vec2(-0.32, 0.42)));
+    inside += vec3(glint) * 0.35;
+    col = mix(col, inside, drop.z);
+  }
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  function blurCopy(src, k) {
+    let cur = src;
+    const steps = [];
+    let w = src.width, h = src.height;
+    while (w > src.width / k) { w = Math.max(4, Math.round(w / 2)); h = Math.max(4, Math.round(h / 2)); steps.push([w, h]); }
+    for (const [sw, sh] of steps) { const c = document.createElement('canvas'); c.width = sw; c.height = sh; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, sw, sh); cur = c; }
+    const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
+    const ox = out.getContext('2d'); ox.imageSmoothingQuality = 'high';
+    // come back up in two stages for a smoother blur
+    const mid = document.createElement('canvas'); mid.width = Math.max(4, Math.round(src.width / (k / 4))); mid.height = Math.max(4, Math.round(src.height / (k / 4)));
+    mid.getContext('2d').drawImage(cur, 0, 0, mid.width, mid.height);
+    ox.drawImage(mid, 0, 0, out.width, out.height);
+    return out;
+  }
+  A.register({
+    id: 'rain', name: 'Rainy Window', category: 'Abstract', blurb: 'Raindrops on glass over glowing lights',
+    fx: { grain: 0.12, vignette: 0.3, glow: 0.35 },
+    params: [
+      P.select('scene', 'Behind the glass', [{ value: 'auto', label: 'Surprise me' }, { value: 'city', label: 'City lights' }, { value: 'bokeh', label: 'Bokeh' }, { value: 'layers', label: 'Mountains' }, { value: 'forest', label: 'Forest' }, { value: 'ocean', label: 'Sea' }], 'auto'),
+      P.range('density', 'Raindrops', 0.2, 1.4, 0.85),
+      P.range('size', 'Drop size', 0.5, 1.8, 1),
+      P.range('fog', 'Mist', 0, 1.5, 0.7),
+      P.range('trails', 'Trails', 0, 0.8, 0.35),
+      P.range('blur', 'Blur', 6, 40, 18, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const scene = p.scene === 'auto' ? rng.weighted([['city', 3], ['bokeh', 2], ['layers', 1], ['forest', 1], ['ocean', 1]]) : p.scene;
+      const sharp = await A.render({ gen: A.byId(scene), seed: t.seed + '-behind', params: {}, fx: {}, w: t.w, h: t.h, isCancelled: t.job.cancelled });
+      if (!sharp) return;
+      const blur = blurCopy(sharp, p.blur * (t.u / 900) + 4);
+      const fogCol = scene === 'city' || scene === 'bokeh' ? [0.16, 0.18, 0.24] : [0.75, 0.78, 0.82];
+      await t.shade(RAIN_FS, { uSharp: sharp, uBlur: blur, uDensity: p.density, uFog: p.fog, uSize: p.size, uTrails: p.trails, uFogCol: fogCol });
+    },
+  });
+})();
+
+/* ============================ UNDERWATER ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const SEA_FS = `
+uniform vec3 uDeep, uShallow, uSand, uLight;
+uniform float uRays, uCaustics, uDepth, uMotes, uSurf;
+float caustic(vec2 p){
+  // bright web where two cells meet: classic caustic look from a Voronoi pattern, layered
+  float acc = 0.;
+  for (int k = 0; k < 2; k++){
+    vec2 q = p * (1. + float(k) * 0.7) + float(k) * 3.7;
+    q += 0.3 * vec2(gnoise(q * 0.7 + 1.3), gnoise(q * 0.7 + 7.1));
+    vec2 i = floor(q), fr = fract(q);
+    float d1 = 9., d2 = 9.;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+      vec2 g = vec2(x, y);
+      vec2 o = hash22(i + g + uSeed.xy * 11.);
+      float d = length(g + o - fr);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    acc += pow(smoothstep(0.35, 0.0, d2 - d1), 2.) * (k == 0 ? 1. : 0.5);
+  }
+  return acc;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float y01 = fc.y / uRes.y;
+  // water column colour: brighter toward the surface
+  vec3 col = mix(uDeep, uShallow, pow(clamp(y01 * 1.05, 0., 1.), 1.6));
+  // the surface seen from below: rippled underside of waves in perspective, bright near the sun
+  float surfY = 0.8;
+  float lx = uLight.x * 0.35;
+  if (y01 > surfY) {
+    float yy = y01 - surfY;
+    float z = 0.12 / max(yy, 0.003);
+    vec2 sp = vec2(uv.x * z, z) * 1.1;
+    float web = caustic(sp * 0.8 + 4.4);
+    float k = smoothstep(0., 0.2, yy);
+    vec3 sky = mix(uShallow * 1.5, vec3(0.85, 0.97, 1.), 0.35);
+    float sun = exp(-pow(uv.x - lx, 2.) * 2.5);
+    col = mix(col, sky * (0.55 + 0.45 * sun), k * 0.85);
+    col += vec3(0.8, 0.95, 1.) * web * k * (0.25 + 0.6 * sun);
+  }
+  col += mix(uShallow, vec3(1.), 0.4) * exp(-pow(uv.x - lx, 2.) * 3.) * smoothstep(0.3, 1., y01) * 0.35;
+  // light shafts slanting down from the surface
+  float slant = uLight.x * 0.4;
+  float xr = uv.x + (1. - y01) * slant;
+  float rays = 0.;
+  rays += pow(max(0., fbm(vec2(xr * 6., 0.3) + uSeed.xy * 3., 4) + 0.1), 2.5) * 2.2;
+  rays += pow(max(0., fbm(vec2(xr * 17., 2.1) + uSeed.yx * 3., 3) + 0.05), 3.) * 1.4;
+  float rayFade = smoothstep(0.05, 0.8, y01) * (0.5 + 0.5 * exp(-abs(uv.x - lx) * 1.2));
+  col += mix(uShallow, vec3(0.9, 1., 1.), 0.7) * rays * rayFade * 0.7 * uRays;
+  // sandy floor in perspective at the bottom, with caustics
+  float horizon = 0.32 + uDepth * 0.08;
+  if (y01 < horizon) {
+    float yy = horizon - y01;
+    float z = 0.18 / max(yy, 0.004);
+    vec2 gp = vec2(uv.x * z, z) * 1.4;
+    float dune = fbm(gp * 0.4 + uSeed.zw * 4., 4);
+    vec3 sand = uSand * (0.75 + 0.35 * dune);
+    float cs = caustic(gp * 0.9) * uCaustics;
+    sand += vec3(0.9, 1., 1.) * cs * 0.55;
+    float fogz = 1. - exp(-z * 0.32 * (0.6 + uDepth));
+    vec3 floorCol = mix(sand * mix(uShallow, vec3(1.), 0.35), col, fogz);
+    col = mix(col, floorCol, smoothstep(0., 0.01, yy));
+  }
+  // drifting particles
+  vec3 m = starField(uv * 0.8 + uSeed.zw * 3., uMotes * 0.6, 0.6, uSeed.x);
+  col += m * mix(uShallow, vec3(1.), 0.5) * 0.6;
+  // depth darkening toward the bottom corners
+  col *= 0.75 + 0.25 * smoothstep(-0.1, 0.8, y01);
+  col = 1. - exp(-col * 1.35);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const SEAS = {
+    'Tropical': { deep: '#013245', shallow: '#22c1c9', sand: '#f0dcae' },
+    'Deep blue': { deep: '#01112e', shallow: '#2a78c8', sand: '#c8c2a4' },
+    'Kelp green': { deep: '#02170f', shallow: '#2f8a6a', sand: '#a8a27a' },
+    'Lagoon': { deep: '#02303a', shallow: '#3fd0c9', sand: '#f2e2b8' },
+    'Twilight': { deep: '#06051a', shallow: '#3a4aa8', sand: '#8a86a0' },
+  };
+  A.register({
+    id: 'underwater', name: 'Underwater', category: 'Nature', blurb: 'Sun rays dancing through the sea',
+    fx: { grain: 0.12, vignette: 0.35, glow: 0.25 },
+    params: [
+      P.select('look', 'Water', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SEAS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('rays', 'Sun rays', 0, 2, 1),
+      P.range('caustics', 'Caustics', 0, 1.5, 1),
+      P.range('depth', 'Depth', 0, 1, 0.4),
+      P.range('motes', 'Particles', 0, 2, 0.8),
+      P.toggle('life', 'Fish & seaweed', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const sea = SEAS[p.look === 'auto' ? rng.pick(Object.keys(SEAS)) : p.look];
+      await t.shade(SEA_FS, {
+        uDeep: f(sea.deep), uShallow: f(sea.shallow), uSand: f(sea.sand), uLight: [rng.range(-1, 1), 1, 0],
+        uRays: p.rays, uCaustics: p.caustics, uDepth: p.depth, uMotes: p.motes, uSurf: 1,
+      });
+      if (!p.life) return;
+      const dark = C.lerp(C.hex(sea.deep), [0, 0, 0], 0.4);
+      // seaweed swaying up from the floor at the edges
+      const fronds = rng.int(4, 9);
+      for (let i = 0; i < fronds; i++) {
+        const x0 = rng.chance(0.5) ? rng.range(0, 0.22) * w : rng.range(0.78, 1) * w;
+        const hgt = h * rng.range(0.25, 0.6), wd = u * rng.range(0.008, 0.02);
+        ctx.fillStyle = C.rgba(C.lerp(dark, C.hex(sea.shallow), 0.15), 0.92);
+        ctx.beginPath();
+        const ph = rng.range(0, 6), amp = u * rng.range(0.02, 0.05);
+        for (let s = 0; s <= 30; s++) { const k = s / 30; ctx.lineTo(x0 + Math.sin(k * 5 + ph) * amp * k - wd * (1 - k), h - hgt * k); }
+        for (let s = 30; s >= 0; s--) { const k = s / 30; ctx.lineTo(x0 + Math.sin(k * 5 + ph) * amp * k + wd * (1 - k), h - hgt * k); }
+        ctx.closePath(); ctx.fill();
+      }
+      // a small school of fish
+      const n = rng.int(8, 22), cx = w * rng.range(0.25, 0.75), cy = h * rng.range(0.4, 0.65), dir = rng.sign();
+      for (let i = 0; i < n; i++) {
+        const x = cx + rng.gauss(0, u * 0.12), y = cy + rng.gauss(0, u * 0.05), s = u * rng.range(0.008, 0.016);
+        const depthK = rng.range(0.3, 0.8);
+        ctx.fillStyle = C.rgba(C.lerp(dark, C.hex(sea.shallow), depthK * 0.5), 0.85);
+        ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 1.6, s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-s * 1.3, 0); ctx.lineTo(-s * 2.4, -s * 0.6); ctx.lineTo(-s * 2.4, s * 0.6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -4399,7 +4725,9 @@ void main(){
     $('tabs').innerHTML = CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === S.cat}" data-cat="${c}">${c}</button>`).join('');
     $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.cat = b.dataset.cat; buildTabs(); buildCards(); };
   }
-  const thumbCache = store.get('thumbs.v3', {});
+  const THUMB_KEY = 'thumbs.' + (A.VERSION || '1');
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('aether.thumbs.') && k !== 'aether.' + THUMB_KEY) localStorage.removeItem(k); } catch (e) { /* storage blocked */ }
+  const thumbCache = store.get(THUMB_KEY, {});
   function buildCards() {
     const gens = A.generators.filter((g) => g.category === S.cat);
     $('cards').innerHTML = gens.map((g) => {
@@ -4425,7 +4753,7 @@ void main(){
         if (el) { el.style.backgroundImage = `url(${url})`; el.classList.remove('loading'); }
       } catch (e) { console.warn('thumb failed', g.id, e); }
     }
-    store.set('thumbs.v3', thumbCache);
+    store.set(THUMB_KEY, thumbCache);
   }
 
   /* ---------- right: controls ---------- */
@@ -4498,6 +4826,10 @@ void main(){
     $('effAmtWrap').hidden = S.fx.effect === 'none';
     $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
+    const pm = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+    for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
+      const v = S.fx[k] || 0; $('fx' + id).value = v; $('o' + id).textContent = k === 'glow' ? Math.round(v * 100) + '%' : pm(v);
+    }
     $('oGrain').textContent = Math.round(S.fx.grain * 100) + '%';
     $('oVig').textContent = Math.round(S.fx.vignette * 100) + '%';
   }
@@ -4644,7 +4976,7 @@ void main(){
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt });
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0 });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx();
     $('seed').value = S.seed;
@@ -4757,9 +5089,13 @@ void main(){
   $('controls').addEventListener('input', onControl);
   $('controls').addEventListener('change', (e) => { if (e.target.type === 'range') onControl(e); });
   $('controls').addEventListener('click', (e) => { if (e.target.closest('[data-v]')) onControl(e); });
-  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5, glow: 0, bright: 0, contrast: 0, sat: 0, warm: 0 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
   $('effects').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx.effect = b.dataset.v; syncFx(); scheduleRender(0, true); };
   $('fxAmt').oninput = (e) => { S.fx.effectAmt = +e.target.value; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%'; scheduleRender(250); };
+  for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
+    $('fx' + id).oninput = (e) => { S.fx[k] = +e.target.value; syncFx(); scheduleRender(160); };
+    $('fx' + id).ondblclick = () => { S.fx[k] = 0; syncFx(); scheduleRender(0); };
+  }
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;

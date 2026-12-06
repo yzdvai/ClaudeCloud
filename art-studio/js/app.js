@@ -64,7 +64,9 @@
     $('tabs').innerHTML = CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === S.cat}" data-cat="${c}">${c}</button>`).join('');
     $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.cat = b.dataset.cat; buildTabs(); buildCards(); };
   }
-  const thumbCache = store.get('thumbs.v3', {});
+  const THUMB_KEY = 'thumbs.' + (A.VERSION || '1');
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('aether.thumbs.') && k !== 'aether.' + THUMB_KEY) localStorage.removeItem(k); } catch (e) { /* storage blocked */ }
+  const thumbCache = store.get(THUMB_KEY, {});
   function buildCards() {
     const gens = A.generators.filter((g) => g.category === S.cat);
     $('cards').innerHTML = gens.map((g) => {
@@ -90,7 +92,7 @@
         if (el) { el.style.backgroundImage = `url(${url})`; el.classList.remove('loading'); }
       } catch (e) { console.warn('thumb failed', g.id, e); }
     }
-    store.set('thumbs.v3', thumbCache);
+    store.set(THUMB_KEY, thumbCache);
   }
 
   /* ---------- right: controls ---------- */
