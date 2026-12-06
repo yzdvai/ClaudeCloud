@@ -1,0 +1,275 @@
+/* Aether — artistic effects that can be applied to any style */
+(function () {
+  'use strict';
+  const A = window.Aether, C = A.color;
+  const TAU = Math.PI * 2;
+
+  /** Downscaled copy of the canvas as raw RGBA, for sampling colours and gradients cheaply. */
+  function sampleGrid(src, gw, gh) {
+    const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    // step down in halves for a cleaner average
+    let cur = src, cw = src.width, ch = src.height;
+    while (cw / 2 > gw * 1.5 && ch / 2 > gh * 1.5) {
+      const t = document.createElement('canvas'); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2);
+      t.getContext('2d').drawImage(cur, 0, 0, t.width, t.height);
+      cur = t; cw = t.width; ch = t.height;
+    }
+    x.drawImage(cur, 0, 0, gw, gh);
+    const d = x.getImageData(0, 0, gw, gh).data;
+    return {
+      w: gw, h: gh, d,
+      at(i, j) { i = Math.max(0, Math.min(gw - 1, i | 0)); j = Math.max(0, Math.min(gh - 1, j | 0)); const k = (j * gw + i) * 4; return [d[k], d[k + 1], d[k + 2]]; },
+      lum(i, j) { const c = this.at(i, j); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; },
+      canvas: c,
+    };
+  }
+  function snapshot(ctx) { const c = document.createElement('canvas'); c.width = ctx.canvas.width; c.height = ctx.canvas.height; c.getContext('2d').drawImage(ctx.canvas, 0, 0); return c; }
+
+  const E = (A.effects = {});
+
+  /* ---------- Pixel art: chunky pixels, limited colours, ordered dithering ---------- */
+  E.pixel = {
+    label: 'Pixel art',
+    async apply(ctx, w, h, amt) {
+      const u = Math.min(w, h);
+      const block = Math.max(2, u * (0.004 + amt * 0.016));
+      const gw = Math.max(8, Math.round(w / block)), gh = Math.max(8, Math.round(h / block));
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      const levels = Math.round(7 - amt * 3);
+      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const c = g.canvas.getContext('2d');
+      const id = c.getImageData(0, 0, gw, gh);
+      const d = id.data;
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const k = (j * gw + i) * 4;
+        const th = (bayer[(j % 4) * 4 + (i % 4)] / 16 - 0.5) * (255 / levels);
+        for (let ch = 0; ch < 3; ch++) {
+          const v = d[k + ch] + th;
+          d[k + ch] = Math.max(0, Math.min(255, Math.round((v / 255) * (levels - 1)) * (255 / (levels - 1))));
+        }
+      }
+      c.putImageData(id, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(g.canvas, 0, 0, w, h);
+      ctx.restore();
+    },
+  };
+
+  /* ---------- Halftone: CMYK dot screens on paper ---------- */
+  E.halftone = {
+    label: 'Halftone',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const cell = Math.max(3, u * (0.005 + amt * 0.02));
+      const g = sampleGrid(ctx.canvas, Math.max(8, Math.round(w / cell * 2)), Math.max(8, Math.round(h / cell * 2)));
+      ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'multiply';
+      const screens = [
+        { ang: 15, col: 'rgb(0,174,239)', f: (c) => 1 - c[0] / 255 },
+        { ang: 75, col: 'rgb(236,0,140)', f: (c) => 1 - c[1] / 255 },
+        { ang: 0, col: 'rgb(255,236,0)', f: (c) => 1 - c[2] / 255 },
+        { ang: 45, col: 'rgb(35,31,32)', f: (c) => Math.max(0, Math.min(1 - c[0] / 255, 1 - c[1] / 255, 1 - c[2] / 255) - 0.15) * 1.2 },
+      ];
+      const diag = Math.hypot(w, h);
+      for (const s of screens) {
+        const a = (s.ang * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+        ctx.fillStyle = s.col;
+        const n = Math.ceil(diag / cell) + 2;
+        for (let j = -n / 2; j < n / 2; j++) {
+          ctx.beginPath();
+          for (let i = -n / 2; i < n / 2; i++) {
+            const lx = i * cell, ly = j * cell;
+            const x = w / 2 + lx * ca - ly * sa, y = h / 2 + lx * sa + ly * ca;
+            if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
+            const c = g.at((x / w) * g.w, (y / h) * g.h);
+            let v = s.f(c);
+            if (v <= 0.02) continue;
+            const r = cell * 0.62 * Math.sqrt(Math.min(1, v));
+            ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+          }
+          ctx.fill();
+        }
+        await job.yield();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  };
+
+  /* ---------- Poster / screen print: flat tones, slight misregistration ---------- */
+  E.poster = {
+    label: 'Screen print',
+    async apply(ctx, w, h, amt, rng) {
+      const u = Math.min(w, h);
+      const gw = Math.max(16, Math.round(w / Math.max(1.5, u * 0.0018))), gh = Math.max(16, Math.round(h / Math.max(1.5, u * 0.0018)));
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      // soften so flat areas form
+      const soft = sampleGrid(g.canvas, Math.max(8, Math.round(gw / (2 + amt * 3))), Math.max(8, Math.round(gh / (2 + amt * 3))));
+      const c = g.canvas.getContext('2d');
+      c.imageSmoothingEnabled = true; c.drawImage(soft.canvas, 0, 0, gw, gh);
+      const id = c.getImageData(0, 0, gw, gh), d = id.data;
+      const levels = Math.round(5 - amt * 2);
+      for (let k = 0; k < d.length; k += 4) {
+        for (let ch = 0; ch < 3; ch++) d[k + ch] = Math.round((d[k + ch] / 255) * (levels - 1)) * (255 / (levels - 1));
+      }
+      c.putImageData(id, 0, 0);
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      // two offset impressions for a hand-pulled print feel
+      const off = u * 0.002;
+      ctx.globalAlpha = 0.9; ctx.drawImage(g.canvas, -off, off * 0.6, w, h);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.35; ctx.drawImage(g.canvas, off, -off * 0.4, w, h);
+      ctx.restore();
+      A.draw.paper(ctx, { w, h, u, rng }, 0.9);
+    },
+  };
+
+  /* ---------- Mosaic: square tiles with grout ---------- */
+  E.mosaic = {
+    label: 'Mosaic',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const cell = Math.max(4, u * (0.008 + amt * 0.025));
+      const gw = Math.ceil(w / cell), gh = Math.ceil(h / cell);
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      ctx.fillStyle = '#2a2622'; ctx.fillRect(0, 0, w, h);
+      const gap = cell * 0.09;
+      for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+          const c = C.mul(g.at(i, j), rng.range(0.9, 1.08));
+          const x = i * cell + gap / 2 + rng.range(-1, 1) * gap * 0.4, y = j * cell + gap / 2 + rng.range(-1, 1) * gap * 0.4;
+          const s = cell - gap;
+          ctx.save(); ctx.translate(x + s / 2, y + s / 2); ctx.rotate(rng.range(-0.05, 0.05));
+          const gr = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+          gr.addColorStop(0, C.rgba(C.lerp(c, [255, 255, 255], 0.12))); gr.addColorStop(1, C.rgba(C.mul(c, 0.88)));
+          ctx.fillStyle = gr; ctx.fillRect(-s / 2, -s / 2, s, s);
+          ctx.restore();
+        }
+        if (j % 20 === 0) await job.yield();
+      }
+    },
+  };
+
+  /* ---------- Oil paint: layered, oriented brush strokes ---------- */
+  E.oil = {
+    label: 'Oil paint',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const src = snapshot(ctx);
+      const gw = Math.max(32, Math.round(w / Math.max(1, u * 0.002))), gh = Math.max(32, Math.round(h / Math.max(1, u * 0.002)));
+      const g = sampleGrid(src, gw, gh);
+      const blurG = sampleGrid(src, Math.max(16, Math.round(gw / 6)), Math.max(16, Math.round(gh / 6)));
+      // stroke direction: perpendicular to the luminance gradient of a blurred copy
+      const dir = (x, y) => {
+        const i = (x / w) * blurG.w, j = (y / h) * blurG.h;
+        const gx = blurG.lum(i + 1, j) - blurG.lum(i - 1, j), gy = blurG.lum(i, j + 1) - blurG.lum(i, j - 1);
+        if (Math.abs(gx) + Math.abs(gy) < 0.004) return null;
+        return Math.atan2(gy, gx) + Math.PI / 2;
+      };
+      const noise = A.makeNoise(rng.random);
+      const passes = [0.05, 0.026, 0.014, 0.008].map((s) => s * (0.6 + amt * 1.1));
+      ctx.lineCap = 'round';
+      let n = 0;
+      for (let pi = 0; pi < passes.length; pi++) {
+        const size = u * passes[pi];
+        const step = size * 0.7;
+        for (let y = -step; y < h + step; y += step) {
+          for (let x = -step; x < w + step; x += step) {
+            const px = x + rng.range(-0.5, 0.5) * step, py = y + rng.range(-0.5, 0.5) * step;
+            const c0 = g.at((px / w) * g.w, (py / h) * g.h);
+            // later passes only repaint where detail is needed
+            if (pi > 0) {
+              const cb = blurG.at((px / w) * blurG.w, (py / h) * blurG.h);
+              const diff = Math.abs(c0[0] - cb[0]) + Math.abs(c0[1] - cb[1]) + Math.abs(c0[2] - cb[2]);
+              if (diff < 18 * pi && rng.chance(0.75)) continue;
+            }
+            let a = dir(px, py);
+            if (a === null) a = noise.n2(px / u * 3, py / u * 3) * Math.PI;
+            const len = size * rng.range(1.2, 2.6);
+            const bend = rng.range(-0.25, 0.25);
+            const col = C.mul(c0, rng.range(0.94, 1.06));
+            const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
+            const nx = -Math.sin(a) * len * bend, ny = Math.cos(a) * len * bend;
+            ctx.strokeStyle = C.rgba(col, 0.92);
+            ctx.lineWidth = size * rng.range(0.55, 0.85);
+            ctx.beginPath(); ctx.moveTo(px - dx, py - dy); ctx.quadraticCurveTo(px + nx, py + ny, px + dx, py + dy); ctx.stroke();
+            // impasto highlight along one edge of the stroke
+            ctx.strokeStyle = C.rgba(C.lerp(col, [255, 255, 255], 0.35), 0.18);
+            ctx.lineWidth = size * 0.12;
+            const hx = -Math.sin(a) * size * 0.22, hy = Math.cos(a) * size * 0.22;
+            ctx.beginPath(); ctx.moveTo(px - dx - hx, py - dy - hy); ctx.quadraticCurveTo(px + nx - hx, py + ny - hy, px + dx - hx, py + dy - hy); ctx.stroke();
+            if (++n % 3000 === 0) { await job.yield(); if (job.cancelled()) return; }
+          }
+        }
+      }
+      // canvas weave
+      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.12;
+      const t = document.createElement('canvas'); t.width = t.height = 8; const tc = t.getContext('2d');
+      tc.fillStyle = '#808080'; tc.fillRect(0, 0, 8, 8); tc.fillStyle = '#b0b0b0'; tc.fillRect(0, 0, 4, 4); tc.fillRect(4, 4, 4, 4);
+      const pat = ctx.createPattern(t, 'repeat'); if (pat.setTransform) pat.setTransform(new DOMMatrix().scale(Math.max(0.5, u / 1400)));
+      ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h); ctx.restore();
+    },
+  };
+
+  /* ---------- Pencil sketch: edges and cross-hatching on paper ---------- */
+  E.sketch = {
+    label: 'Pencil sketch',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const src = snapshot(ctx);
+      const gw = Math.max(32, Math.round(w / Math.max(1, u * 0.0025))), gh = Math.max(32, Math.round(h / Math.max(1, u * 0.0025)));
+      const g = sampleGrid(src, gw, gh);
+      // normalise contrast
+      let lo = 1, hi = 0;
+      for (let k = 0; k < g.d.length; k += 16) { const l = (0.2126 * g.d[k] + 0.7152 * g.d[k + 1] + 0.0722 * g.d[k + 2]) / 255; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+      const L = (x, y) => (g.lum((x / w) * g.w, (y / h) * g.h) - lo) / Math.max(0.05, hi - lo);
+      ctx.fillStyle = '#f5f1e8'; ctx.fillRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      const sp = u * (0.006 + amt * 0.008);
+      const layers = [{ th: 0.78, ang: 0.8 }, { th: 0.58, ang: -0.8 }, { th: 0.38, ang: 0.1 }, { th: 0.2, ang: 1.6 }];
+      const seg = sp * 1.2;
+      for (const layer of layers) {
+        const ca = Math.cos(layer.ang), sa = Math.sin(layer.ang);
+        const diag = Math.hypot(w, h);
+        ctx.strokeStyle = 'rgba(40,38,36,0.55)';
+        ctx.lineWidth = Math.max(0.6, u * 0.0009);
+        for (let o = -diag / 2; o < diag / 2; o += sp) {
+          let drawing = false;
+          ctx.beginPath();
+          for (let s = -diag / 2; s < diag / 2; s += seg) {
+            const x = w / 2 + s * ca - o * sa + rng.range(-0.3, 0.3) * sp * 0.3, y = h / 2 + s * sa + o * ca;
+            const inside = x >= 0 && y >= 0 && x < w && y < h && L(x, y) < layer.th + rng.range(-0.04, 0.04);
+            if (inside) { if (!drawing) { ctx.moveTo(x, y); drawing = true; } else ctx.lineTo(x, y); }
+            else drawing = false;
+          }
+          ctx.stroke();
+        }
+        await job.yield(); if (job.cancelled()) return;
+      }
+      // contour edges
+      ctx.strokeStyle = 'rgba(25,24,22,0.7)';
+      ctx.lineWidth = Math.max(0.8, u * 0.0013);
+      const st = Math.max(1, Math.round(g.w / 500));
+      ctx.beginPath();
+      for (let j = 1; j < g.h - 1; j += st) for (let i = 1; i < g.w - 1; i += st) {
+        const gx = g.lum(i + 1, j) - g.lum(i - 1, j), gy = g.lum(i, j + 1) - g.lum(i, j - 1);
+        const m = Math.hypot(gx, gy);
+        if (m > 0.12 - amt * 0.05) {
+          const x = (i / g.w) * w, y = (j / g.h) * h, a = Math.atan2(gy, gx) + Math.PI / 2, l = (w / g.w) * st * 1.4;
+          ctx.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+        }
+      }
+      ctx.stroke();
+      A.draw.paper(ctx, { w, h, u, rng }, 1);
+    },
+  };
+
+  A.effectList = [{ id: 'none', label: 'None' }].concat(Object.keys(E).map((k) => ({ id: k, label: E[k].label })));
+  A.applyEffect = async function (ctx, w, h, fx, rng, job) {
+    const e = fx && fx.effect && E[fx.effect];
+    if (!e) return;
+    await e.apply(ctx, w, h, fx.effectAmt === undefined ? 0.5 : fx.effectAmt, rng, job);
+  };
+})();

@@ -201,6 +201,8 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
     <div class="dims" id="dims"></div>
 
     <h2>Finish</h2>
+    <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
+    <div class="ctl" id="effAmtWrap" hidden><label for="fxAmt">Effect size <output id="oAmt"></output></label><input type="range" id="fxAmt" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>
 
@@ -238,6 +240,7 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 <script src="js/gen-nature.js"></script>
 <script src="js/gen-art.js"></script>
 <script src="js/gen-abstract.js"></script>
+<script src="js/effects.js"></script>
 <script src="js/app.js"></script>
 <!--/SCRIPTS-->
 </body>

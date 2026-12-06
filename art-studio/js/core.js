@@ -455,6 +455,12 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.restore();
     if (job.cancelled()) return null;
     const fx = opts.fx || {};
+    if (A.applyEffect && fx.effect && fx.effect !== 'none') {
+      ctx.save();
+      await A.applyEffect(ctx, w, h, fx, rng.fork('effect'), job);
+      ctx.restore();
+      if (job.cancelled()) return null;
+    }
     A.finish(ctx, w, h, fx, rng.fork('finish'));
     return canvas;
   };

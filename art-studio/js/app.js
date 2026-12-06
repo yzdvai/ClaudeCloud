@@ -26,7 +26,7 @@
   };
 
   const S = {
-    cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2 },
+    cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 },
     format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
@@ -157,6 +157,11 @@
     $('filetypes').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.filetype = b.dataset.v; store.set('filetype', S.filetype); buildSizeControls(); };
   }
   function syncFx() {
+    if (!S.fx.effect) S.fx.effect = 'none';
+    if (S.fx.effectAmt === undefined) S.fx.effectAmt = 0.5;
+    $('effects').innerHTML = A.effectList.map((e) => `<button class="chip" data-v="${e.id}" aria-pressed="${e.id === S.fx.effect}">${e.label}</button>`).join('');
+    $('effAmtWrap').hidden = S.fx.effect === 'none';
+    $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
     $('oGrain').textContent = Math.round(S.fx.grain * 100) + '%';
     $('oVig').textContent = Math.round(S.fx.vignette * 100) + '%';
@@ -304,7 +309,7 @@
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {});
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx();
     $('seed').value = S.seed;
@@ -314,6 +319,8 @@
   function surprise() {
     const r = A.rng(A.newSeed());
     const g = r.pick(A.generators.filter((g) => GL_OK || !g.gl));
+    S.fx.effect = r.chance(0.15) ? r.pick(A.effectList.slice(1)).id : 'none';
+    S.fx.effectAmt = +r.range(0.25, 0.75).toFixed(2);
     selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
   }
   function updateHash() {
@@ -381,7 +388,9 @@
   $('controls').addEventListener('input', onControl);
   $('controls').addEventListener('change', (e) => { if (e.target.type === 'range') onControl(e); });
   $('controls').addEventListener('click', (e) => { if (e.target.closest('[data-v]')) onControl(e); });
-  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('effects').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx.effect = b.dataset.v; syncFx(); scheduleRender(0, true); };
+  $('fxAmt').oninput = (e) => { S.fx.effectAmt = +e.target.value; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%'; scheduleRender(250); };
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;
