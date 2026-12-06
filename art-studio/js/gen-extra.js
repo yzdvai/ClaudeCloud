@@ -554,3 +554,134 @@ void main(){
     },
   });
 })();
+
+/* ============================ UNDERWATER ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const SEA_FS = `
+uniform vec3 uDeep, uShallow, uSand, uLight;
+uniform float uRays, uCaustics, uDepth, uMotes, uSurf;
+float caustic(vec2 p){
+  // bright web where two cells meet: classic caustic look from a Voronoi pattern, layered
+  float acc = 0.;
+  for (int k = 0; k < 2; k++){
+    vec2 q = p * (1. + float(k) * 0.7) + float(k) * 3.7;
+    q += 0.3 * vec2(gnoise(q * 0.7 + 1.3), gnoise(q * 0.7 + 7.1));
+    vec2 i = floor(q), fr = fract(q);
+    float d1 = 9., d2 = 9.;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+      vec2 g = vec2(x, y);
+      vec2 o = hash22(i + g + uSeed.xy * 11.);
+      float d = length(g + o - fr);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    acc += pow(smoothstep(0.35, 0.0, d2 - d1), 2.) * (k == 0 ? 1. : 0.5);
+  }
+  return acc;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float y01 = fc.y / uRes.y;
+  // water column colour: brighter toward the surface
+  vec3 col = mix(uDeep, uShallow, pow(clamp(y01 * 1.05, 0., 1.), 1.6));
+  // the surface seen from below: rippled underside of waves in perspective, bright near the sun
+  float surfY = 0.8;
+  float lx = uLight.x * 0.35;
+  if (y01 > surfY) {
+    float yy = y01 - surfY;
+    float z = 0.12 / max(yy, 0.003);
+    vec2 sp = vec2(uv.x * z, z) * 1.1;
+    float web = caustic(sp * 0.8 + 4.4);
+    float k = smoothstep(0., 0.2, yy);
+    vec3 sky = mix(uShallow * 1.5, vec3(0.85, 0.97, 1.), 0.35);
+    float sun = exp(-pow(uv.x - lx, 2.) * 2.5);
+    col = mix(col, sky * (0.55 + 0.45 * sun), k * 0.85);
+    col += vec3(0.8, 0.95, 1.) * web * k * (0.25 + 0.6 * sun);
+  }
+  col += mix(uShallow, vec3(1.), 0.4) * exp(-pow(uv.x - lx, 2.) * 3.) * smoothstep(0.3, 1., y01) * 0.35;
+  // light shafts slanting down from the surface
+  float slant = uLight.x * 0.4;
+  float xr = uv.x + (1. - y01) * slant;
+  float rays = 0.;
+  rays += pow(max(0., fbm(vec2(xr * 6., 0.3) + uSeed.xy * 3., 4) + 0.1), 2.5) * 2.2;
+  rays += pow(max(0., fbm(vec2(xr * 17., 2.1) + uSeed.yx * 3., 3) + 0.05), 3.) * 1.4;
+  float rayFade = smoothstep(0.05, 0.8, y01) * (0.5 + 0.5 * exp(-abs(uv.x - lx) * 1.2));
+  col += mix(uShallow, vec3(0.9, 1., 1.), 0.7) * rays * rayFade * 0.7 * uRays;
+  // sandy floor in perspective at the bottom, with caustics
+  float horizon = 0.32 + uDepth * 0.08;
+  if (y01 < horizon) {
+    float yy = horizon - y01;
+    float z = 0.18 / max(yy, 0.004);
+    vec2 gp = vec2(uv.x * z, z) * 1.4;
+    float dune = fbm(gp * 0.4 + uSeed.zw * 4., 4);
+    vec3 sand = uSand * (0.75 + 0.35 * dune);
+    float cs = caustic(gp * 0.9) * uCaustics;
+    sand += vec3(0.9, 1., 1.) * cs * 0.55;
+    float fogz = 1. - exp(-z * 0.32 * (0.6 + uDepth));
+    vec3 floorCol = mix(sand * mix(uShallow, vec3(1.), 0.35), col, fogz);
+    col = mix(col, floorCol, smoothstep(0., 0.01, yy));
+  }
+  // drifting particles
+  vec3 m = starField(uv * 0.8 + uSeed.zw * 3., uMotes * 0.6, 0.6, uSeed.x);
+  col += m * mix(uShallow, vec3(1.), 0.5) * 0.6;
+  // depth darkening toward the bottom corners
+  col *= 0.75 + 0.25 * smoothstep(-0.1, 0.8, y01);
+  col = 1. - exp(-col * 1.35);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const SEAS = {
+    'Tropical': { deep: '#013245', shallow: '#22c1c9', sand: '#f0dcae' },
+    'Deep blue': { deep: '#01112e', shallow: '#2a78c8', sand: '#c8c2a4' },
+    'Kelp green': { deep: '#02170f', shallow: '#2f8a6a', sand: '#a8a27a' },
+    'Lagoon': { deep: '#02303a', shallow: '#3fd0c9', sand: '#f2e2b8' },
+    'Twilight': { deep: '#06051a', shallow: '#3a4aa8', sand: '#8a86a0' },
+  };
+  A.register({
+    id: 'underwater', name: 'Underwater', category: 'Nature', blurb: 'Sun rays dancing through the sea',
+    fx: { grain: 0.12, vignette: 0.35, glow: 0.25 },
+    params: [
+      P.select('look', 'Water', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SEAS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('rays', 'Sun rays', 0, 2, 1),
+      P.range('caustics', 'Caustics', 0, 1.5, 1),
+      P.range('depth', 'Depth', 0, 1, 0.4),
+      P.range('motes', 'Particles', 0, 2, 0.8),
+      P.toggle('life', 'Fish & seaweed', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const sea = SEAS[p.look === 'auto' ? rng.pick(Object.keys(SEAS)) : p.look];
+      await t.shade(SEA_FS, {
+        uDeep: f(sea.deep), uShallow: f(sea.shallow), uSand: f(sea.sand), uLight: [rng.range(-1, 1), 1, 0],
+        uRays: p.rays, uCaustics: p.caustics, uDepth: p.depth, uMotes: p.motes, uSurf: 1,
+      });
+      if (!p.life) return;
+      const dark = C.lerp(C.hex(sea.deep), [0, 0, 0], 0.4);
+      // seaweed swaying up from the floor at the edges
+      const fronds = rng.int(4, 9);
+      for (let i = 0; i < fronds; i++) {
+        const x0 = rng.chance(0.5) ? rng.range(0, 0.22) * w : rng.range(0.78, 1) * w;
+        const hgt = h * rng.range(0.25, 0.6), wd = u * rng.range(0.008, 0.02);
+        ctx.fillStyle = C.rgba(C.lerp(dark, C.hex(sea.shallow), 0.15), 0.92);
+        ctx.beginPath();
+        const ph = rng.range(0, 6), amp = u * rng.range(0.02, 0.05);
+        for (let s = 0; s <= 30; s++) { const k = s / 30; ctx.lineTo(x0 + Math.sin(k * 5 + ph) * amp * k - wd * (1 - k), h - hgt * k); }
+        for (let s = 30; s >= 0; s--) { const k = s / 30; ctx.lineTo(x0 + Math.sin(k * 5 + ph) * amp * k + wd * (1 - k), h - hgt * k); }
+        ctx.closePath(); ctx.fill();
+      }
+      // a small school of fish
+      const n = rng.int(8, 22), cx = w * rng.range(0.25, 0.75), cy = h * rng.range(0.4, 0.65), dir = rng.sign();
+      for (let i = 0; i < n; i++) {
+        const x = cx + rng.gauss(0, u * 0.12), y = cy + rng.gauss(0, u * 0.05), s = u * rng.range(0.008, 0.016);
+        const depthK = rng.range(0.3, 0.8);
+        ctx.fillStyle = C.rgba(C.lerp(dark, C.hex(sea.shallow), depthK * 0.5), 0.85);
+        ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
+        ctx.beginPath(); ctx.ellipse(0, 0, s * 1.6, s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-s * 1.3, 0); ctx.lineTo(-s * 2.4, -s * 0.6); ctx.lineTo(-s * 2.4, s * 0.6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    },
+  });
+})();
