@@ -434,7 +434,7 @@ void main(){
       const pal = A.getPalette(p.palette, rng);
       fillBg(ctx, t, pal.bg);
       const maxR = u * p.max * 0.5, minR = u * 0.003;
-      const gap = u * 0.004 * p.gap + 0.5;
+      const gap = u * (0.004 * p.gap + 0.0006);
       const cell = maxR * 2;
       const grid = new Map();
       const key = (i, j) => i * 100003 + j;
@@ -472,7 +472,7 @@ void main(){
           const n = Math.max(1, Math.round(c.r / (u * 0.008)));
           for (let i = n; i >= 1; i--) { ctx.fillStyle = C.rgba(i % 2 ? col : rng.pick(inks.concat([pal.bg]))); ctx.beginPath(); ctx.arc(c.x, c.y, (c.r * i) / n, 0, TAU); ctx.fill(); }
         } else {
-          ctx.strokeStyle = C.rgba(col); ctx.lineWidth = Math.max(1, c.r * 0.12);
+          ctx.strokeStyle = C.rgba(col); ctx.lineWidth = c.r * 0.12;
           ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.r - ctx.lineWidth / 2), 0, TAU); ctx.stroke();
         }
       }

@@ -148,7 +148,7 @@ dialog.opts{width:min(1100px,96vw)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,30px);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:9;font-size:14px;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 
-@media (max-width:1100px){.app{grid-template-columns:250px minmax(0,1fr) 270px}}
+@media (max-width:1100px){.app{grid-template-columns:236px minmax(0,1fr) 256px}#btnBack,#btnNext{display:none}.left{padding:12px}.right{padding:12px 12px 24px}}
 @media (max-width:1320px) and (min-width:901px){#btnSurprise .t{display:none}#btnSurprise{padding:0;width:46px}.actions{gap:6px}}
 @media (max-width:900px){
   body{overflow:auto}
@@ -3599,7 +3599,7 @@ void main(){
       const pal = A.getPalette(p.palette, rng);
       fillBg(ctx, t, pal.bg);
       const maxR = u * p.max * 0.5, minR = u * 0.003;
-      const gap = u * 0.004 * p.gap + 0.5;
+      const gap = u * (0.004 * p.gap + 0.0006);
       const cell = maxR * 2;
       const grid = new Map();
       const key = (i, j) => i * 100003 + j;
@@ -3637,7 +3637,7 @@ void main(){
           const n = Math.max(1, Math.round(c.r / (u * 0.008)));
           for (let i = n; i >= 1; i--) { ctx.fillStyle = C.rgba(i % 2 ? col : rng.pick(inks.concat([pal.bg]))); ctx.beginPath(); ctx.arc(c.x, c.y, (c.r * i) / n, 0, TAU); ctx.fill(); }
         } else {
-          ctx.strokeStyle = C.rgba(col); ctx.lineWidth = Math.max(1, c.r * 0.12);
+          ctx.strokeStyle = C.rgba(col); ctx.lineWidth = c.r * 0.12;
           ctx.beginPath(); ctx.arc(c.x, c.y, Math.max(0.1, c.r - ctx.lineWidth / 2), 0, TAU); ctx.stroke();
         }
       }
@@ -4036,6 +4036,10 @@ void main(){
         g.addColorStop(0, C.rgba(C.lerp(col, [255, 255, 240], 0.15))); g.addColorStop(1, C.rgba(C.mul(col, 0.8)));
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        // a rim of light along the ridge
+        ctx.strokeStyle = C.rgba(C.lerp(col, [255, 250, 230], 0.55), 0.45);
+        ctx.lineWidth = Math.max(1, u * 0.0022);
+        ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
         // crop rows that follow the hill's curve
         if (p.rows > 0 && k > 0.2 && rng.chance(0.75)) {
           ctx.save(); ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.clip();
@@ -4057,10 +4061,20 @@ void main(){
             const [x, y] = pts[idx];
             const s = u * 0.06 * (0.35 + k * 0.9);
             const tc = C.lerp(hex(lk.tree), col, 0.35 * (1 - k));
+            // a soft shadow cast away from the sun
+            const dir = x < sx ? -1 : 1;
+            ctx.fillStyle = C.rgba(C.mul(col, 0.55), 0.35);
+            ctx.beginPath(); ctx.ellipse(x + dir * s * 0.7, y + s * 0.05, s * 0.8, s * 0.12, 0, 0, TAU); ctx.fill();
             ctx.fillStyle = C.rgba(tc);
             if (rng.chance(0.55)) { ctx.beginPath(); ctx.ellipse(x, y - s * 1.3, s * 0.28, s * 1.4, 0, 0, TAU); ctx.fill(); }
             else { ctx.beginPath(); ctx.arc(x, y - s * 0.7, s * 0.55, 0, TAU); ctx.fill(); ctx.fillRect(x - s * 0.06, y - s * 0.4, s * 0.12, s * 0.45); }
           }
+        }
+        // haze between layers
+        if (L < n - 1) {
+          const hz = ctx.createLinearGradient(0, base - amp, 0, base + u * 0.1);
+          hz.addColorStop(0, C.rgba(sky[2], 0)); hz.addColorStop(1, C.rgba(sky[2], 0.22 * (1 - k)));
+          ctx.fillStyle = hz; ctx.fillRect(0, base - amp, w, h);
         }
         await t.job.yield();
       }
@@ -5804,8 +5818,34 @@ void main(){
     S.fx.effectAmt = +r.range(0.25, 0.75).toFixed(2);
     selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
   }
+  /* settings packed into the link: 2 base-36 digits per slider step, 1 per choice or switch */
+  function encodeParams(g, params) {
+    let out = '';
+    for (const p of g.params || []) {
+      const v = params[p.key];
+      if (p.type === 'range') { const n = Math.max(0, Math.min(1295, Math.round((v - p.min) / (p.step || 0.01)))); out += n.toString(36).padStart(2, '0'); }
+      else if (p.type === 'select') { const i = Math.max(0, p.options.findIndex((o) => o.value === v)); out += Math.min(35, i).toString(36); }
+      else if (p.type === 'toggle') out += v ? '1' : '0';
+    }
+    return out;
+  }
+  function decodeParams(g, code) {
+    const out = {}; let i = 0;
+    for (const p of g.params || []) {
+      if (i >= code.length) break;
+      if (p.type === 'range') { const n = parseInt(code.substr(i, 2), 36); i += 2; if (!isNaN(n)) out[p.key] = +Math.min(p.max, p.min + n * (p.step || 0.01)).toFixed(4); }
+      else if (p.type === 'select') { const n = parseInt(code[i], 36); i += 1; if (p.options[n]) out[p.key] = p.options[n].value; }
+      else if (p.type === 'toggle') { out[p.key] = code[i] === '1'; i += 1; }
+    }
+    return out;
+  }
+  function shareHash() {
+    const def = A.resolveParams(S.gen, {});
+    const same = (S.gen.params || []).every((p) => def[p.key] === S.params[p.key]);
+    return S.gen.id + '-' + S.seed + (same ? '' : '-' + encodeParams(S.gen, S.params));
+  }
   function updateHash() {
-    try { history.replaceState(null, '', '#' + S.gen.id + '-' + S.seed); } catch (e) { /* sandboxed */ }
+    try { history.replaceState(null, '', '#' + shareHash()); } catch (e) { /* sandboxed */ }
   }
 
   /* ---------- export / download ---------- */
@@ -5947,7 +5987,7 @@ void main(){
   $('history').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; S.hIndex = +b.dataset.i; renderHistory(); loadEntry(S.history[S.hIndex], false); };
   $('seed').onchange = (e) => { const v = e.target.value.trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 24); if (v) { S.seed = v; e.target.value = v; scheduleRender(0, true); } };
   $('btnCopy').onclick = async () => {
-    const link = location.href.split('#')[0] + '#' + S.gen.id + '-' + S.seed;
+    const link = location.href.split('#')[0] + '#' + shareHash();
     try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (e) { $('seed').select(); toast('Copy the code: ' + S.seed); }
   };
   document.querySelectorAll('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
@@ -6038,8 +6078,8 @@ void main(){
     if (!GL_OK) toast('3D graphics (WebGL2) are off in this browser, so some styles are unavailable. The art styles all work.', 8000);
     bindSizeControls(); buildSizeControls();
     let start = 'nebula', seed = null, params = null;
-    const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)$/.exec(location.hash);
-    if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; }
+    const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)(?:-([a-z0-9]+))?$/.exec(location.hash);
+    if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; if (m[3]) params = decodeParams(A.byId(m[1]), m[3]); }
     else {
       // first look: one of the hand-picked pictures
       const pool = CURATED.slice(0, 12).filter(([id]) => GL_OK || !A.byId(id).gl);
