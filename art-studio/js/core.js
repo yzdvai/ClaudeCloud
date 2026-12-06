@@ -61,6 +61,8 @@
       },
       shuffle: (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
       fork: (label) => A.rng(seed + '/' + label),
+      // 'auto' settings: the random choice is always drawn, so picking a value by hand changes nothing else
+      or: (v, drawn, alt) => (v === 'auto' ? drawn : alt),
     };
     return R;
   };
@@ -190,7 +192,8 @@
   };
   A.paletteNames = Object.keys(A.palettes);
   A.getPalette = (name, rng) => {
-    if (!name || name === 'auto' || !A.palettes[name]) name = rng.pick(A.paletteNames);
+    const drawn = rng.pick(A.paletteNames);
+    if (!name || name === 'auto' || !A.palettes[name]) name = drawn;
     const p = A.palettes[name].map(C.hex);
     return { name, bg: p[0], inks: p.slice(1), all: p };
   };

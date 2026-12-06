@@ -43,7 +43,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const set = AURA_SETS[p.set === 'auto' ? rng.pick(Object.keys(AURA_SETS)) : p.set].map(f);
+      const set = AURA_SETS[rng.or(p.set, rng.pick(Object.keys(AURA_SETS)), p.set)].map(f);
       const ar = t.aspect;
       const pos = () => [rng.range(-0.55, 0.55) * ar, rng.range(-0.55, 0.55)];
       const cols = rng.shuffle(set.slice(1));
@@ -107,7 +107,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const set = MARBLE_SETS[p.set === 'auto' ? rng.pick(Object.keys(MARBLE_SETS)) : p.set].map(f);
+      const set = MARBLE_SETS[rng.or(p.set, rng.pick(Object.keys(MARBLE_SETS)), p.set)].map(f);
       await t.shade(MARBLE_FS, { uC0: set[0], uC1: set[1], uC2: set[2], uC3: set[3], uVein: set[4], uScale: p.scale, uWarp: p.warp, uVeins: p.veins, uSpin: p.spin });
     },
   });
@@ -172,7 +172,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const m = TOPO_MODES[p.look === 'auto' ? rng.pick(Object.keys(TOPO_MODES)) : p.look];
+      const m = TOPO_MODES[rng.or(p.look, rng.pick(Object.keys(TOPO_MODES)), p.look)];
       await t.shade(TOPO_FS, {
         uMode: m.mode, uLevels: p.levels, uScale: p.scale, uLine: p.line * Math.max(1, t.u / 1400),
         uBg: f(m.bg), uInk: f(m.ink), uLow: f(m.low || m.bg), uMid: f(m.mid || m.bg), uHigh: f(m.high || m.bg),
@@ -264,7 +264,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const s = SYNTH_SETS[p.set === 'auto' ? rng.pick(Object.keys(SYNTH_SETS)) : p.set];
+      const s = SYNTH_SETS[rng.or(p.set, rng.pick(Object.keys(SYNTH_SETS)), p.set)];
       await t.shade(SYNTH_FS, {
         uSkyTop: f(s.top), uSkyHor: f(s.hor), uSunTop: f(s.sunT), uSunBot: f(s.sunB), uGrid: f(s.grid), uMount: f(s.mount), uFloor: f(s.floor),
         uHor: rng.range(-0.12, -0.02), uSunR: p.sun, uGridDen: p.grid, uMountH: p.mount, uStripes: p.stripes ? 1 : 0,
@@ -333,7 +333,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const s = SILK_SETS[p.set === 'auto' ? rng.pick(Object.keys(SILK_SETS)) : p.set].map(f);
+      const s = SILK_SETS[rng.or(p.set, rng.pick(Object.keys(SILK_SETS)), p.set)].map(f);
       await t.shade(SILK_FS, { uC0: s[0], uC1: s[1], uC2: s[2], uC3: s[3], uLight: [rng.range(-0.8, 0.8), rng.range(0.2, 0.9), 0.6], uFreq: p.freq, uFolds: p.folds, uSheen: p.sheen, uAngle: p.angle });
     },
   });
@@ -402,7 +402,7 @@ void main(){
     async render(ctx, t, p) {
       const { rng } = t;
       const c = rng.pick(JULIAS);
-      const cp = COSPALS[p.pal === 'auto' ? rng.pick(Object.keys(COSPALS)) : p.pal];
+      const cp = COSPALS[rng.or(p.pal, rng.pick(Object.keys(COSPALS)), p.pal)];
       await t.shade(FRACTAL_FS, {
         uC: [c[0] + rng.range(-0.004, 0.004), c[1] + rng.range(-0.004, 0.004)], uCenter: [rng.range(-0.25, 0.25), rng.range(-0.15, 0.15)],
         uZoom: p.zoom * rng.range(0.85, 1.3), uRot: rng.range(-0.6, 0.6), uIter: p.detail, uGlow: p.glow,
@@ -456,7 +456,7 @@ void main(){
       ctx.lineCap = 'round';
       for (const c of circles) {
         const col = rng.pick(inks);
-        const mode = p.fill === 'auto' ? rng.weighted([['solid', 4], ['rings', 2], ['outline', 1]]) : p.fill;
+        const mode = rng.or(p.fill, rng.weighted([['solid', 4], ['rings', 2], ['outline', 1]]), p.fill);
         if (mode === 'solid') {
           const g = ctx.createRadialGradient(c.x - c.r * 0.3, c.y - c.r * 0.3, c.r * 0.1, c.x, c.y, c.r);
           g.addColorStop(0, C.rgba(C.lerp(col, [255, 255, 255], 0.18))); g.addColorStop(1, C.rgba(col));

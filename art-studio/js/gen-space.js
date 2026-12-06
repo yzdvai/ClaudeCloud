@@ -108,7 +108,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const key = p.colors === 'auto' ? rng.pick(Object.keys(NEBULA_PALETTES)) : p.colors;
+      const key = rng.or(p.colors, rng.pick(Object.keys(NEBULA_PALETTES)), p.colors);
       const pal = NEBULA_PALETTES[key].map(f);
       const ar = t.aspect;
       const core1 = [rng.range(-0.35, 0.35) * ar, rng.range(-0.25, 0.25)];
@@ -202,7 +202,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const lk = GALAXY_LOOKS[p.look === 'auto' ? rng.pick(Object.keys(GALAXY_LOOKS)) : p.look];
+      const lk = GALAXY_LOOKS[rng.or(p.look, rng.pick(Object.keys(GALAXY_LOOKS)), p.look)];
       await t.shade(GALAXY_FS, {
         uArms: p.arms, uPitch: p.wind, uTilt: p.tilt, uRot: rng.range(0, 6.28), uSize: p.size, uDustAmt: p.dust,
         uStars: p.stars, uBulge: rng.range(0.2, 1), uKnots: rng.range(0.5, 1.2),
@@ -444,7 +444,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const type = p.type === 'auto' ? rng.weighted([['gas', 3], ['terran', 3], ['ice', 1], ['lava', 1], ['desert', 1.5]]) : p.type;
+      const type = rng.or(p.type, rng.weighted([['gas', 3], ['terran', 3], ['ice', 1], ['lava', 1], ['desert', 1.5]]), p.type);
       const look = rng.pick(PLANET_LOOKS[type]).map(f);
       const typeIdx = { gas: 0, terran: 1, ice: 2, lava: 3, desert: 4 }[type];
       const R = p.size * 0.5;
@@ -582,7 +582,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const lk = BH_LOOKS[p.look === 'auto' ? rng.pick(Object.keys(BH_LOOKS)) : p.look].map(f);
+      const lk = BH_LOOKS[rng.or(p.look, rng.pick(Object.keys(BH_LOOKS)), p.look)].map(f);
       await t.shade(BH_FS, {
         uIncl: p.incl, uRoll: rng.range(-0.25, 0.25), uInner: 3, uOuter: p.disk, uStars: p.stars, uZoom: p.zoom,
         uDiskBright: p.bright, uHot: lk[0], uCool: lk[1],
@@ -723,8 +723,8 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const sky = MW_SKIES[p.sky === 'auto' ? rng.pick(Object.keys(MW_SKIES)) : p.sky];
-      const ground = p.ground === 'auto' ? rng.pick(['mountains', 'forest', 'tree', 'lake', 'mountains']) : p.ground;
+      const sky = MW_SKIES[rng.or(p.sky, rng.pick(Object.keys(MW_SKIES)), p.sky)];
+      const ground = rng.or(p.ground, rng.pick(['mountains', 'forest', 'tree', 'lake', 'mountains']), p.ground);
       const horizon = ground === 'none' ? 0.02 : rng.range(0.16, 0.3);
       await t.shade(MW_FS, {
         uAngle: p.angle + rng.range(-0.1, 0.1), uCurve: rng.range(-0.25, 0.25), uWidth: rng.range(0.09, 0.15), uBright: p.bright,
@@ -904,7 +904,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const mode = p.mode === 'auto' ? rng.weighted([['full', 2], ['crescent', 2], ['eclipse', 1.5], ['ring', 1]]) : p.mode;
+      const mode = rng.or(p.mode, rng.weighted([['full', 2], ['crescent', 2], ['eclipse', 1.5], ['ring', 1]]), p.mode);
       const modeN = { eclipse: 0, ring: 1, full: 2, crescent: 3 }[mode];
       let L;
       if (mode === 'full') L = [rng.range(-0.25, 0.25), rng.range(-0.2, 0.2), 1];

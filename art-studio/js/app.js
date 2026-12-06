@@ -321,6 +321,22 @@
     $('seed').value = S.seed;
     scheduleRender(0, true);
   }
+  const COLOR_KEYS = ['palette', 'colors', 'look', 'set', 'pal', 'sky', 'time', 'paper', 'sand'];
+  function colorParam(g) {
+    for (const k of COLOR_KEYS) { const p = (g.params || []).find((q) => q.key === k && q.type === 'select'); if (p) return p; }
+    return null;
+  }
+  function shuffleColors() {
+    const p = colorParam(S.gen);
+    if (!p) { toast('This style has no color choices — try the color sliders under Finish.'); return; }
+    const opts = p.options.filter((o) => o.value !== 'auto' && o.value !== S.params[p.key]);
+    const r = A.rng(A.newSeed());
+    const o = r.pick(opts);
+    S.params[p.key] = o.value;
+    buildControls();
+    scheduleRender(0, true);
+    toast('Colors: ' + o.label);
+  }
   function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
 
   /* ---------- options grid: render several seeds small and let the person pick ---------- */
@@ -440,6 +456,7 @@
   $('btnNew').onclick = newVariation;
   $('btnSurprise').onclick = surprise;
   $('btnOptions').onclick = showOptions;
+  $('btnColors').onclick = shuffleColors;
   $('btnDownload').onclick = download;
   $('btnFav').onclick = toggleFav;
   $('btnBack').onclick = () => goHistory(-1);
@@ -463,6 +480,7 @@
     if (k === ' ' || k === 'n') { e.preventDefault(); newVariation(); }
     else if (k === 's' || k === 'r') surprise();
     else if (k === 'o') showOptions();
+    else if (k === 'c') shuffleColors();
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();

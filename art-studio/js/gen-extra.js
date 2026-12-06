@@ -40,7 +40,7 @@
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
-      const lk = BOKEH[p.look === 'auto' ? rng.pick(Object.keys(BOKEH)) : p.look];
+      const lk = BOKEH[rng.or(p.look, rng.pick(Object.keys(BOKEH)), p.look)];
       const bg = lk.bg.map(hex), cols = lk.cols.map(hex);
       const g = ctx.createLinearGradient(0, 0, w * 0.3, h);
       g.addColorStop(0, C.rgba(bg[0])); g.addColorStop(1, C.rgba(bg[1]));
@@ -125,7 +125,7 @@
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const lk = BLOSSOM[p.look === 'auto' ? rng.pick(Object.keys(BLOSSOM)) : p.look];
+      const lk = BLOSSOM[rng.or(p.look, rng.pick(Object.keys(BLOSSOM)), p.look)];
       const sky = lk.sky.map(hex), petal = hex(lk.petal), center = hex(lk.center), bark = hex(lk.bark);
       ctx.fillStyle = A.draw.vgrad(ctx, 0, h, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
       ctx.fillRect(0, 0, w, h);
@@ -236,7 +236,7 @@
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const lk = CITY[p.look === 'auto' ? rng.pick(Object.keys(CITY)) : p.look];
+      const lk = CITY[rng.or(p.look, rng.pick(Object.keys(CITY)), p.look)];
       const sky = lk.sky.map(hex), glow = hex(lk.glow), wins = lk.win.map(hex), body = hex(lk.body);
       const ground = p.river ? h * rng.range(0.62, 0.7) : h * 0.92;
       ctx.fillStyle = A.draw.vgrad(ctx, 0, ground, [[0, C.rgba(sky[0])], [0.65, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
@@ -337,7 +337,7 @@
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
-      const lk = HILLS[p.look === 'auto' ? rng.pick(Object.keys(HILLS)) : p.look];
+      const lk = HILLS[rng.or(p.look, rng.pick(Object.keys(HILLS)), p.look)];
       const sky = lk.sky.map(hex), hl = lk.hills.map(hex);
       ctx.fillStyle = A.draw.vgrad(ctx, 0, h * 0.6, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
       ctx.fillRect(0, 0, w, h);
@@ -545,7 +545,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const scene = p.scene === 'auto' ? rng.weighted([['city', 3], ['bokeh', 2], ['layers', 1], ['forest', 1], ['ocean', 1]]) : p.scene;
+      const scene = rng.or(p.scene, rng.weighted([['city', 3], ['bokeh', 2], ['layers', 1], ['forest', 1], ['ocean', 1]]), p.scene);
       const sharp = await A.render({ gen: A.byId(scene), seed: t.seed + '-behind', params: {}, fx: {}, w: t.w, h: t.h, isCancelled: t.job.cancelled });
       if (!sharp) return;
       const blur = blurCopy(sharp, p.blur * (t.u / 900) + 4);
@@ -652,7 +652,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const sea = SEAS[p.look === 'auto' ? rng.pick(Object.keys(SEAS)) : p.look];
+      const sea = SEAS[rng.or(p.look, rng.pick(Object.keys(SEAS)), p.look)];
       await t.shade(SEA_FS, {
         uDeep: f(sea.deep), uShallow: f(sea.shallow), uSand: f(sea.sand), uLight: [rng.range(-1, 1), 1, 0],
         uRays: p.rays, uCaustics: p.caustics, uDepth: p.depth, uMotes: p.motes, uSurf: 1,

@@ -244,11 +244,11 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const tm = TIMES[p.time === 'auto' ? rng.weighted([['Golden hour', 3], ['Sunrise', 2], ['Midday', 1.5], ['Sunset', 3], ['Alpenglow', 2], ['Blue hour', 1], ['Moody', 1]]) : p.time];
-      const se = SEASONS[p.season === 'auto' ? rng.weighted([['Summer', 3], ['Autumn', 2], ['Winter', 2], ['Canyon', 1]]) : p.season];
+      const tm = TIMES[rng.or(p.time, rng.weighted([['Golden hour', 3], ['Sunrise', 2], ['Midday', 1.5], ['Sunset', 3], ['Alpenglow', 2], ['Blue hour', 1], ['Moody', 1]]), p.time)];
+      const se = SEASONS[rng.or(p.season, rng.weighted([['Summer', 3], ['Autumn', 2], ['Winter', 2], ['Canyon', 1]]), p.season)];
       const yaw = rng.range(0, 6.28);
       const sunAz = yaw + rng.range(-0.9, 0.9);
-      const floor = p.floor === 'auto' ? rng.weighted([['lake', 4], ['clouds', 3], ['valley', 2]]) : (p.floor || 'lake');
+      const floor = rng.or(p.floor, rng.weighted([['lake', 4], ['clouds', 3], ['valley', 2]]), (p.floor || 'lake'));
       await t.shade(TERRAIN_FS, {
         uMode: 0, uSun: sunVec(tm.el, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f(se.rock), uRock2: f(se.rock2), uGrass: f(se.grass), uSand: f(se.sand), uWaterCol: f(se.water),
@@ -272,9 +272,9 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const tm = TIMES[p.time === 'auto' ? rng.weighted([['Golden hour', 3], ['Sunrise', 2], ['Sunset', 3], ['Midday', 1], ['Blue hour', 0.6]]) : p.time];
+      const tm = TIMES[rng.or(p.time, rng.weighted([['Golden hour', 3], ['Sunrise', 2], ['Sunset', 3], ['Midday', 1], ['Blue hour', 0.6]]), p.time)];
       const sands = { gold: '#d9a25e', red: '#c4693a', white: '#e8ddd0', peach: '#e8a98a' };
-      const sand = sands[p.sand === 'auto' ? rng.pick(Object.keys(sands)) : p.sand];
+      const sand = sands[rng.or(p.sand, rng.pick(Object.keys(sands)), p.sand)];
       // dunes run across the world vector (0.94, 0.34): light them across the crests, look along them
       const azG = Math.atan2(0.94, 0.34);
       const sunAz = azG + (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.45, 0.45);
@@ -313,7 +313,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
-      const lk = LAYER_LOOKS[p.look === 'auto' ? rng.pick(Object.keys(LAYER_LOOKS)) : p.look];
+      const lk = LAYER_LOOKS[rng.or(p.look, rng.pick(Object.keys(LAYER_LOOKS)), p.look)];
       const sky = lk.sky.map(C.hex);
       const lakeY = p.lake ? h * rng.range(0.7, 0.78) : h;
       const H = lakeY;
@@ -484,7 +484,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const lk = AURORA_LOOKS[p.look === 'auto' ? rng.pick(Object.keys(AURORA_LOOKS)) : p.look].map(f);
+      const lk = AURORA_LOOKS[rng.or(p.look, rng.pick(Object.keys(AURORA_LOOKS)), p.look)].map(f);
       const horizon = rng.range(0.22, 0.32);
       const waterY = p.lake ? horizon - rng.range(0.03, 0.06) : -1;
       await t.shade(AURORA_FS, {
@@ -611,7 +611,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const lk = SEA_LOOKS[p.look === 'auto' ? rng.weighted([['Sunset', 3], ['Pink dusk', 2], ['Golden morning', 2], ['Tropical noon', 1.5], ['Moonlight', 1.5], ['Storm', 1]]) : p.look];
+      const lk = SEA_LOOKS[rng.or(p.look, rng.weighted([['Sunset', 3], ['Pink dusk', 2], ['Golden morning', 2], ['Tropical noon', 1.5], ['Moonlight', 1.5], ['Storm', 1]]), p.look)];
       const az = rng.range(-0.35, 0.35);
       const el = lk.el + rng.range(0, 0.04);
       const sun = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
@@ -644,7 +644,7 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u } = t;
-      const lk = FOREST_LOOKS[p.look === 'auto' ? rng.pick(Object.keys(FOREST_LOOKS)) : p.look];
+      const lk = FOREST_LOOKS[rng.or(p.look, rng.pick(Object.keys(FOREST_LOOKS)), p.look)];
       const s0 = C.hex(lk.sky[0]), s1 = C.hex(lk.sky[1]), far = C.hex(lk.far), near = C.hex(lk.near), light = C.hex(lk.light);
       ctx.fillStyle = A.draw.vgrad(ctx, 0, h, [[0, C.rgba(s0)], [1, C.rgba(s1)]]);
       ctx.fillRect(0, 0, w, h);

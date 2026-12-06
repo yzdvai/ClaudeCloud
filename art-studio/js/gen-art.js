@@ -150,7 +150,7 @@
     ],
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
-      const paper = p.paper === 'auto' ? rng.weighted([['rice', 3], ['silk', 2], ['night', 1]]) : p.paper;
+      const paper = rng.or(p.paper, rng.weighted([['rice', 3], ['silk', 2], ['night', 1]]), p.paper);
       const bg = { rice: [242, 236, 222], silk: [228, 210, 178], night: [24, 26, 32] }[paper];
       const inkC = paper === 'night' ? [222, 226, 232] : [24, 22, 22];
       const mode = paper === 'night' ? 'screen' : 'multiply';
@@ -273,7 +273,7 @@
     async render(ctx, t, p) {
       const { rng, w, h, u, noise } = t;
       const pal = A.getPalette(p.palette, rng);
-      const shape = p.shape === 'auto' ? rng.pick(['waves', 'hills', 'portal', 'waves']) : p.shape;
+      const shape = rng.or(p.shape, rng.pick(['waves', 'hills', 'portal', 'waves']), p.shape);
       const n = p.layers;
       let colors;
       if (p.mono) {
