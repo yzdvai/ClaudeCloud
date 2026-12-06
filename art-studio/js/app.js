@@ -1,0 +1,435 @@
+/* Aether — user interface */
+(function () {
+  'use strict';
+  const A = window.Aether;
+  const $ = (id) => document.getElementById(id);
+  const CATEGORIES = ['Space', 'Nature', 'Art', 'Abstract'];
+  const FORMATS = [
+    { id: 'desktop', label: 'Desktop', r: [16, 9] },
+    { id: 'phone', label: 'Phone', r: [9, 19.5] },
+    { id: 'tablet', label: 'Tablet', r: [4, 3] },
+    { id: 'square', label: 'Square', r: [1, 1] },
+    { id: 'ultra', label: 'Ultrawide', r: [21, 9] },
+    { id: 'poster', label: 'Poster', r: [2, 3] },
+    { id: 'screen', label: 'My screen', r: null },
+  ];
+  const QUALITIES = [
+    { id: 'hd', label: 'HD', long: 1920 },
+    { id: '2k', label: '2K', long: 2560 },
+    { id: '4k', label: '4K', long: 3840 },
+    { id: '8k', label: '8K', long: 7680 },
+  ];
+  const FILETYPES = [{ id: 'png', label: 'PNG' }, { id: 'jpg', label: 'JPG' }];
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('aether.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('aether.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  };
+
+  const S = {
+    cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2 },
+    format: store.get('format', 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
+    history: [], hIndex: -1, favs: store.get('favs', []),
+  };
+  const timings = store.get('timings', {});
+
+  /* ---------- sizes ---------- */
+  function screenDims() {
+    const dpr = window.devicePixelRatio || 1;
+    return [Math.round(screen.width * dpr), Math.round(screen.height * dpr)];
+  }
+  function exportDims() {
+    if (S.format === 'screen') {
+      let [w, h] = screenDims();
+      const q = QUALITIES.find((q) => q.id === S.quality);
+      const k = Math.max(1, q.long / Math.max(w, h));
+      return [Math.round(w * k), Math.round(h * k)];
+    }
+    const f = FORMATS.find((f) => f.id === S.format), q = QUALITIES.find((q) => q.id === S.quality);
+    const [rw, rh] = f.r;
+    if (rw >= rh) return [q.long, Math.round((q.long * rh) / rw)];
+    return [Math.round((q.long * rw) / rh), q.long];
+  }
+  function aspect() { const [w, h] = exportDims(); return w / h; }
+
+  /* ---------- toast ---------- */
+  let toastT;
+  function toast(msg, ms = 2600) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+  }
+
+  /* ---------- left: tabs and style cards ---------- */
+  function buildTabs() {
+    $('tabs').innerHTML = CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === S.cat}" data-cat="${c}">${c}</button>`).join('');
+    $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.cat = b.dataset.cat; buildTabs(); buildCards(); };
+  }
+  const thumbCache = store.get('thumbs.v3', {});
+  function buildCards() {
+    const gens = A.generators.filter((g) => g.category === S.cat);
+    $('cards').innerHTML = gens.map((g) => {
+      const th = thumbCache[g.id];
+      return `<button class="card" data-id="${g.id}" aria-pressed="${S.gen && S.gen.id === g.id}"><span class="th ${th ? '' : 'loading'}" id="th-${g.id}" style="${th ? `background-image:url(${th})` : ''}"></span><span class="nm">${g.name}</span><span class="bl">${g.blurb || ''}</span></button>`;
+    }).join('');
+    $('cards').onclick = (e) => { const b = e.target.closest('.card'); if (!b) return; selectGen(b.dataset.id, { newSeed: true }); };
+  }
+  function markCards() { document.querySelectorAll('.card').forEach((c) => c.setAttribute('aria-pressed', String(S.gen && c.dataset.id === S.gen.id))); }
+
+  async function makeThumbs() {
+    const todo = A.generators.filter((g) => !thumbCache[g.id]);
+    for (const g of todo) {
+      await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
+      while (busy) await new Promise((r) => setTimeout(r, 150));
+      try {
+        const cv = await A.render({ gen: g, seed: 'thumb-' + (g.thumbSeed || 'a'), params: g.thumbParams || {}, fx: {}, w: 320, h: 200 });
+        if (!cv) continue;
+        const url = cv.toDataURL('image/jpeg', 0.82);
+        thumbCache[g.id] = url;
+        const el = document.getElementById('th-' + g.id);
+        if (el) { el.style.backgroundImage = `url(${url})`; el.classList.remove('loading'); }
+      } catch (e) { console.warn('thumb failed', g.id, e); }
+    }
+    store.set('thumbs.v3', thumbCache);
+  }
+
+  /* ---------- right: controls ---------- */
+  function fmt(p, v) {
+    if (p.type !== 'range') return '';
+    if (p.step >= 1) return String(Math.round(v));
+    const span = p.max - p.min;
+    return Math.round(((v - p.min) / span) * 100) + '%';
+  }
+  function buildControls() {
+    const g = S.gen;
+    $('adjTitle').textContent = 'Adjust ' + g.name;
+    const html = (g.params || []).map((p) => {
+      const v = S.params[p.key];
+      const id = 'p-' + p.key;
+      if (p.type === 'range') {
+        return `<div class="ctl"><label for="${id}">${p.label} <output id="o-${p.key}">${fmt(p, v)}</output></label><input type="range" id="${id}" data-k="${p.key}" min="${p.min}" max="${p.max}" step="${p.step || 0.01}" value="${v}"></div>`;
+      }
+      if (p.type === 'toggle') {
+        return `<div class="ctl toggle"><label for="${id}" style="margin:0">${p.label}</label><input type="checkbox" id="${id}" data-k="${p.key}" ${v ? 'checked' : ''}></div>`;
+      }
+      if (p.type === 'select' && p.palette) {
+        return `<div class="ctl"><div class="lb">${p.label}</div><div class="swatches" data-k="${p.key}">` + p.options.map((o) => {
+          const cols = o.value === 'auto' ? ['#ef4f35', '#f2b134', '#2a9d8f', '#3a86ff', '#8338ec'] : A.palettes[o.value];
+          return `<button class="sw" data-v="${o.value}" aria-pressed="${o.value === v}"><i>${cols.map((c) => `<b style="background:${c}"></b>`).join('')}</i>${o.label}</button>`;
+        }).join('') + '</div></div>';
+      }
+      if (p.type === 'select' && p.options.length <= 7) {
+        return `<div class="ctl"><div class="lb">${p.label}</div><div class="chips" data-k="${p.key}">` + p.options.map((o) => `<button class="chip" data-v="${o.value}" aria-pressed="${o.value === v}">${o.label}</button>`).join('') + '</div></div>';
+      }
+      return `<div class="ctl"><label for="${id}">${p.label}</label><select id="${id}" data-k="${p.key}">` + p.options.map((o) => `<option value="${o.value}" ${o.value === v ? 'selected' : ''}>${o.label}</option>`).join('') + '</select></div>';
+    }).join('');
+    $('controls').innerHTML = html || '<p class="muted">This style has no settings. Try a new variation.</p>';
+  }
+  function onControl(e) {
+    const el = e.target;
+    const g = S.gen;
+    let key = el.dataset.k, val;
+    if (el.type === 'range') { val = parseFloat(el.value); const p = g.params.find((p) => p.key === key); const o = $('o-' + key); if (o) o.textContent = fmt(p, val); }
+    else if (el.type === 'checkbox') val = el.checked;
+    else if (el.tagName === 'SELECT') val = el.value;
+    else {
+      const b = el.closest('[data-v]'); if (!b) return;
+      const wrap = b.parentElement; key = wrap.dataset.k; val = b.dataset.v;
+      const p = g.params.find((p) => p.key === key);
+      if (p && p.options && typeof p.options[0].value === 'number') val = parseFloat(val);
+      wrap.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    }
+    if (key === undefined) return;
+    S.params[key] = val;
+    scheduleRender(el.type === 'range' && e.type === 'input' ? 140 : 0, true);
+  }
+
+  function buildSizeControls() {
+    $('formats').innerHTML = FORMATS.map((f) => `<button class="chip" data-v="${f.id}" aria-pressed="${f.id === S.format}">${f.label}</button>`).join('');
+    $('qualities').innerHTML = QUALITIES.map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.quality}">${q.label}</button>`).join('');
+    $('filetypes').innerHTML = FILETYPES.map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.filetype}">${q.label}</button>`).join('');
+    const [w, h] = exportDims();
+    $('dims').textContent = `Download size: ${w.toLocaleString()} × ${h.toLocaleString()} px` + (S.filetype === 'png' ? ' · PNG (best quality)' : ' · JPG (smaller file)');
+  }
+  function bindSizeControls() {
+    $('formats').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.format = b.dataset.v; store.set('format', S.format); buildSizeControls(); layoutFrame(); scheduleRender(0, true); };
+    $('qualities').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.quality = b.dataset.v; store.set('quality', S.quality); buildSizeControls(); };
+    $('filetypes').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.filetype = b.dataset.v; store.set('filetype', S.filetype); buildSizeControls(); };
+  }
+  function syncFx() {
+    $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
+    $('oGrain').textContent = Math.round(S.fx.grain * 100) + '%';
+    $('oVig').textContent = Math.round(S.fx.vignette * 100) + '%';
+  }
+
+  /* ---------- preview rendering ---------- */
+  const view = $('view');
+  let busy = false, token = 0, renderTimer = null;
+  function previewDims() {
+    const st = $('stage');
+    const pad = window.innerWidth <= 900 ? 24 : 44;
+    const availW = st.clientWidth - pad, availH = st.clientHeight - pad;
+    const a = aspect();
+    let cw = availW, ch = cw / a;
+    if (ch > availH) { ch = availH; cw = ch * a; }
+    return [Math.max(40, Math.floor(cw)), Math.max(40, Math.floor(ch))];
+  }
+  function layoutFrame() {
+    const [cw, ch] = previewDims();
+    $('frame').style.width = cw + 'px';
+    $('frame').style.height = ch + 'px';
+    return [cw, ch];
+  }
+  function scheduleRender(delay = 0, record = false) {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(() => renderPreview(record), delay);
+  }
+  function setProgress(fr) { $('bar').style.width = Math.round(fr * 100) + '%'; }
+
+  async function renderPreview(record) {
+    const my = ++token;
+    const [cw, ch] = layoutFrame();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+    const cap = 2000;
+    if (Math.max(pw, ph) > cap) { const k = cap / Math.max(pw, ph); pw = Math.round(pw * k); ph = Math.round(ph * k); }
+    // Preview is a scaled-down render; keep effects like grain proportional
+    const gen = S.gen;
+    $('frame').classList.add('busy'); busy = true; setProgress(0.03);
+    $('err').classList.remove('on');
+    updateHash();
+    const t0 = performance.now();
+    try {
+      const slow = (timings[gen.id] || 0) > 450;
+      if (slow) {
+        const k = 0.34;
+        const quick = await A.render({ gen, seed: S.seed, params: S.params, fx: {}, w: Math.max(32, Math.round(pw * k)), h: Math.max(32, Math.round(ph * k)), isCancelled: () => my !== token });
+        if (my !== token) return;
+        if (quick) {
+          view.width = pw; view.height = ph;
+          const c = view.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(quick, 0, 0, pw, ph);
+        }
+      }
+      const out = await A.render({ gen, seed: S.seed, params: S.params, fx: S.fx, w: pw, h: ph, isCancelled: () => my !== token, onProgress: (f) => my === token && setProgress(0.05 + f * 0.95) });
+      if (my !== token || !out) return;
+      view.width = pw; view.height = ph;
+      view.getContext('2d').drawImage(out, 0, 0);
+      const dt = performance.now() - t0;
+      timings[gen.id] = slow ? dt * 0.7 : dt; store.set('timings', timings);
+      if (record) pushHistory(out);
+      else updateHistoryThumb(out);
+    } catch (e) {
+      console.error(e);
+      if (my === token) { $('err').textContent = 'Something went wrong painting this style: ' + e.message.split('\n')[0]; $('err').classList.add('on'); }
+    } finally {
+      if (my === token) { $('frame').classList.remove('busy'); busy = false; setProgress(1); }
+    }
+  }
+
+  /* ---------- history ---------- */
+  function snapshot(cv) {
+    const c = document.createElement('canvas');
+    const k = 180 / Math.max(cv.width, cv.height);
+    c.width = Math.round(cv.width * k); c.height = Math.round(cv.height * k);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  function stateEntry(thumb) { return { gen: S.gen.id, seed: S.seed, params: Object.assign({}, S.params), fx: Object.assign({}, S.fx), thumb }; }
+  function pushHistory(cv) {
+    const entry = stateEntry(snapshot(cv));
+    const cur = S.history[S.hIndex];
+    if (cur && cur.gen === entry.gen && cur.seed === entry.seed) { S.history[S.hIndex] = entry; }
+    else {
+      S.history.push(entry);
+      if (S.history.length > 60) S.history.shift();
+      S.hIndex = S.history.length - 1;
+    }
+    renderHistory();
+  }
+  function updateHistoryThumb(cv) {
+    const cur = S.history[S.hIndex];
+    if (cur && cur.gen === S.gen.id && cur.seed === S.seed) { cur.thumb = snapshot(cv); cur.params = Object.assign({}, S.params); cur.fx = Object.assign({}, S.fx); renderHistory(); }
+  }
+  function renderHistory() {
+    const el = $('history');
+    if (!S.history.length) { el.innerHTML = '<span class="empty">Your recent creations will appear here.</span>'; return; }
+    el.innerHTML = S.history.map((h, i) => `<button data-i="${i}" class="${i === S.hIndex ? 'cur' : ''}" style="background-image:url(${h.thumb})" title="${A.byId(h.gen).name} · ${h.seed}" aria-label="Recent: ${A.byId(h.gen).name}"></button>`).join('');
+    const cur = el.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    $('btnBack').disabled = S.hIndex <= 0; $('btnNext').disabled = S.hIndex >= S.history.length - 1;
+    syncFavButton();
+  }
+  function loadEntry(e, record) {
+    const g = A.byId(e.gen); if (!g) return;
+    S.gen = g; S.seed = e.seed; S.params = A.resolveParams(g, e.params); if (e.fx) S.fx = Object.assign({}, e.fx);
+    if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
+    markCards(); buildControls(); syncFx(); $('seed').value = S.seed;
+    scheduleRender(0, record);
+  }
+  function goHistory(d) {
+    const i = S.hIndex + d;
+    if (i < 0 || i >= S.history.length) return;
+    S.hIndex = i; renderHistory(); loadEntry(S.history[i], false);
+  }
+
+  /* ---------- favorites ---------- */
+  function favKey(e) { return e.gen + ':' + e.seed + ':' + JSON.stringify(e.params); }
+  function isFav() { if (!S.gen) return false; const k = favKey(stateEntry('')); return S.favs.some((f) => favKey(f) === k); }
+  function syncFavButton() { $('btnFav').setAttribute('aria-pressed', String(isFav())); $('favCount').textContent = S.favs.length; }
+  function toggleFav() {
+    const e = stateEntry(snapshot(view));
+    const k = favKey(e);
+    const i = S.favs.findIndex((f) => favKey(f) === k);
+    if (i >= 0) { S.favs.splice(i, 1); toast('Removed from favorites'); }
+    else { S.favs.unshift(e); toast('Saved to favorites'); }
+    if (!store.set('favs', S.favs)) toast('Could not save: browser storage is full or blocked');
+    syncFavButton();
+  }
+  function openGallery() {
+    const gal = $('gal');
+    $('galEmpty').style.display = S.favs.length ? 'none' : '';
+    gal.innerHTML = S.favs.map((f, i) => `<figure><img src="${f.thumb}" data-i="${i}" alt="${A.byId(f.gen) ? A.byId(f.gen).name : ''}"><figcaption><span>${A.byId(f.gen) ? A.byId(f.gen).name : f.gen}</span><button data-del="${i}" aria-label="Remove">Remove</button></figcaption></figure>`).join('');
+    $('dlgGallery').showModal();
+  }
+  $('gal').onclick = (e) => {
+    const img = e.target.closest('img[data-i]');
+    if (img) { $('dlgGallery').close(); loadEntry(S.favs[+img.dataset.i], true); return; }
+    const del = e.target.closest('[data-del]');
+    if (del) { S.favs.splice(+del.dataset.del, 1); store.set('favs', S.favs); syncFavButton(); openGallery(); }
+  };
+
+  /* ---------- selection ---------- */
+  function selectGen(id, { newSeed = false, params = null, seed = null } = {}) {
+    const g = A.byId(id) || A.generators[0];
+    const changed = !S.gen || S.gen.id !== g.id;
+    S.gen = g;
+    if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
+    S.params = A.resolveParams(g, params || (changed ? {} : S.params));
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {});
+    if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
+    markCards(); buildControls(); syncFx();
+    $('seed').value = S.seed;
+    scheduleRender(0, true);
+  }
+  function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
+  function surprise() {
+    const r = A.rng(A.newSeed());
+    const g = r.pick(A.generators);
+    selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
+  }
+  function updateHash() {
+    try { history.replaceState(null, '', '#' + S.gen.id + '-' + S.seed); } catch (e) { /* sandboxed */ }
+  }
+
+  /* ---------- export / download ---------- */
+  let downloadsCap = null;
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then((d) => { downloadsCap = d; }).catch(() => {});
+  }
+  let exportCancel = false;
+  async function download() {
+    const [w, h] = exportDims();
+    const dlg = $('dlgExport');
+    exportCancel = false;
+    $('expTitle').textContent = `Painting ${w.toLocaleString()} × ${h.toLocaleString()}…`;
+    $('expMsg').textContent = w * h > 20e6 ? 'Very large picture — this can take a while. Keep this tab open.' : 'This takes a few seconds.';
+    $('expBar').style.width = '2%';
+    dlg.showModal();
+    await new Promise((r) => setTimeout(r, 50));
+    try {
+      const cv = await A.render({ gen: S.gen, seed: S.seed, params: S.params, fx: S.fx, w, h, isCancelled: () => exportCancel, onProgress: (f) => { $('expBar').style.width = Math.round(4 + f * 86) + '%'; } });
+      if (!cv || exportCancel) { dlg.close(); return; }
+      $('expMsg').textContent = 'Saving the file…'; $('expBar').style.width = '94%';
+      await new Promise((r) => setTimeout(r, 30));
+      const type = S.filetype === 'jpg' ? 'image/jpeg' : 'image/png';
+      const blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('This device could not encode such a large picture. Try a smaller quality.'))), type, 0.95));
+      $('expBar').style.width = '100%';
+      dlg.close();
+      const name = `aether-${S.gen.id}-${S.seed}-${w}x${h}.${S.filetype}`;
+      await saveBlob(blob, name, cv);
+    } catch (e) {
+      console.error(e);
+      dlg.close();
+      toast('Could not create the picture: ' + e.message.split('\n')[0], 6000);
+    }
+  }
+  async function saveBlob(blob, name, cv) {
+    if (downloadsCap) {
+      try { await downloadsCap.save({ filename: name, data: blob }); toast('Saved ' + name); return; }
+      catch (e) {
+        if (e && e.code === 'declined') { toast('Download cancelled'); return; }
+        if (e && e.code === 'rate_limited') { toast('Another save is still open — try again in a moment'); return; }
+        // fall through to a viewer the person can save from
+        showImage(blob);
+        return;
+      }
+    }
+    if (window.claude && !downloadsCap) { showImage(blob); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
+    toast('Downloading ' + name);
+  }
+  function showImage(blob) {
+    const url = URL.createObjectURL(blob);
+    $('viewImg').src = url;
+    $('dlgView').showModal();
+  }
+  $('expCancel').onclick = () => { exportCancel = true; $('dlgExport').close(); };
+
+  /* ---------- events ---------- */
+  $('controls').addEventListener('input', onControl);
+  $('controls').addEventListener('change', (e) => { if (e.target.type === 'range') onControl(e); });
+  $('controls').addEventListener('click', (e) => { if (e.target.closest('[data-v]')) onControl(e); });
+  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
+  $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
+  $('btnNew').onclick = newVariation;
+  $('btnSurprise').onclick = surprise;
+  $('btnDownload').onclick = download;
+  $('btnFav').onclick = toggleFav;
+  $('btnBack').onclick = () => goHistory(-1);
+  $('btnNext').onclick = () => goHistory(1);
+  $('btnGallery').onclick = openGallery;
+  $('btnHelp').onclick = () => $('dlgHelp').showModal();
+  $('history').onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; S.hIndex = +b.dataset.i; renderHistory(); loadEntry(S.history[S.hIndex], false); };
+  $('seed').onchange = (e) => { const v = e.target.value.trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 24); if (v) { S.seed = v; e.target.value = v; scheduleRender(0, true); } };
+  $('btnCopy').onclick = async () => {
+    const link = location.href.split('#')[0] + '#' + S.gen.id + '-' + S.seed;
+    try { await navigator.clipboard.writeText(link); toast('Link copied'); } catch (e) { $('seed').select(); toast('Copy the code: ' + S.seed); }
+  };
+  document.querySelectorAll('dialog [data-close]').forEach((b) => (b.onclick = () => b.closest('dialog').close()));
+  document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d && d.id !== 'dlgExport') d.close(); }));
+  view.addEventListener('dblclick', () => fullView());
+  function fullView() { view.toBlob((b) => b && showImage(b), 'image/png'); }
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input:not([type=range]):not([type=checkbox]), select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ' || k === 'n') { e.preventDefault(); newVariation(); }
+    else if (k === 's' || k === 'r') surprise();
+    else if (k === 'd') download();
+    else if (k === 'f') toggleFav();
+    else if (k === 'g') openGallery();
+    else if (k === 'v') fullView();
+    else if (k === '?' || k === 'h') $('dlgHelp').showModal();
+    else if (e.key === 'ArrowLeft' && !e.target.matches('input')) goHistory(-1);
+    else if (e.key === 'ArrowRight' && !e.target.matches('input')) goHistory(1);
+  });
+  let rt;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layoutFrame(); scheduleRender(0); }, 200); });
+
+  /* ---------- start ---------- */
+  function init() {
+    if (!A.hasWebGL2()) toast('Your browser has no WebGL2 — space and landscape styles may not work. Try Chrome, Edge, Firefox or Safari 15+.', 8000);
+    bindSizeControls(); buildSizeControls();
+    let start = 'nebula', seed = null;
+    const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)$/.exec(location.hash);
+    if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; }
+    S.cat = A.byId(start).category;
+    buildTabs(); buildCards();
+    selectGen(start, { newSeed: !seed, seed });
+    syncFavButton();
+    setTimeout(makeThumbs, 400);
+  }
+  window.AetherApp = { S, selectGen, newVariation, surprise, download, exportDims, renderPreview };
+  init();
+})();
