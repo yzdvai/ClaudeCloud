@@ -266,6 +266,46 @@
     },
   };
 
+  /* ---------- Kaleidoscope: mirror a wedge of the picture around the centre ---------- */
+  E.kaleido = {
+    label: 'Kaleidoscope',
+    async apply(ctx, w, h, amt, rng) {
+      const src = snapshot(ctx);
+      const n = 2 * Math.round(3 + amt * 6); // even number of segments so mirrors line up
+      const seg = (Math.PI * 2) / n;
+      const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2 + 2;
+      // mirror the most detailed spot: try a few candidates and keep the busiest one
+      const g = sampleGrid(src, 48, Math.max(8, Math.round(48 * h / w)));
+      let sx = w / 2, sy = h / 2, bestVar = -1;
+      for (let c = 0; c < 14; c++) {
+        const px = rng.range(0.32, 0.68), py = rng.range(0.32, 0.68);
+        let m = 0, m2 = 0, k = 0;
+        for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const l = g.lum(px * g.w + i, py * g.h + j); m += l; m2 += l * l; k++; }
+        const v = m2 / k - (m / k) ** 2;
+        if (v > bestVar) { bestVar = v; sx = px * w; sy = py * h; }
+      }
+      const rot = rng.range(0, Math.PI * 2);
+      // magnify so the sampled disc stays on the source (capped to keep detail); the backdrop fills any gap
+      const avail = Math.min(sx, sy, w - sx, h - sy) * 0.98;
+      const mag = Math.min(R / avail, 2);
+      ctx.save();
+      ctx.translate(w / 2, h / 2); ctx.scale(mag, mag); ctx.drawImage(src, -sx, -sy); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (let i = 0; i < n; i++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        // odd wedges are mirror images: rotate one segment further, then flip
+        ctx.rotate((i + (i % 2)) * seg);
+        if (i % 2) ctx.scale(1, -1);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -0.003, seg + 0.003); ctx.closePath(); ctx.clip();
+        ctx.rotate(rot);
+        ctx.scale(mag, mag);
+        ctx.drawImage(src, -sx, -sy);
+        ctx.restore();
+      }
+      ctx.restore();
+    },
+  };
+
   A.effectList = [{ id: 'none', label: 'None' }].concat(Object.keys(E).map((k) => ({ id: k, label: E[k].label })));
   A.applyEffect = async function (ctx, w, h, fx, rng, job) {
     const e = fx && fx.effect && E[fx.effect];

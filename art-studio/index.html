@@ -130,6 +130,7 @@ dialog.opts{width:min(1100px,96vw)}
 .gal img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;display:block;cursor:pointer;background:var(--panel2)}
 .gal figcaption{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-top:4px}
 .gal figcaption button{border:0;background:none;color:var(--muted);min-height:32px}
+.dlg-b h4{margin:20px 0 8px;font-size:15px}.how{margin:0;padding-left:20px;line-height:1.6}.how li{margin:4px 0}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:15px}
 .keys kbd{font:inherit;font-size:13px;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 8px;background:var(--panel2);justify-self:start}
 .export-p{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:14px 0}
@@ -252,7 +253,14 @@ dialog.opts{width:min(1100px,96vw)}
     <kbd>G</kbd><span>Open favorites</span>
     <kbd>V</kbd><span>View the preview full screen</span>
   </div>
-  <p class="muted">Big sizes like 8K take longer to paint and need a capable device. Space and landscape styles use your graphics card.</p>
+  <h4>Set it as your wallpaper</h4>
+  <ul class="how">
+    <li><b>iPhone:</b> choose <i>Phone</i> and <i>My screen</i> sizes, download, then open the picture in Photos, tap Share, then <i>Use as Wallpaper</i>.</li>
+    <li><b>Android:</b> download, open it in Photos or Gallery, tap ⋮ then <i>Use as</i> / <i>Set as wallpaper</i>.</li>
+    <li><b>Windows:</b> right-click the downloaded file and choose <i>Set as desktop background</i>.</li>
+    <li><b>Mac:</b> right-click the file in Finder and choose <i>Set Desktop Picture</i>.</li>
+  </ul>
+  <p class="muted">Big sizes like 8K take longer to paint and need a capable device. Space and landscape styles use your graphics card. Nothing you make is uploaded anywhere.</p>
 </div></dialog>
 <dialog id="dlgExport"><div class="dlg-h"><h3 id="expTitle">Painting full quality…</h3></div><div class="dlg-b">
   <p id="expMsg">This can take a few seconds for large sizes.</p>

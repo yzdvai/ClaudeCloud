@@ -389,8 +389,16 @@
     window.claude.use('downloads').then((d) => { downloadsCap = d; }).catch(() => {});
   }
   let exportCancel = false;
+  // iPhone and iPad browsers cannot make canvases much larger than ~16.7 million pixels
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   async function download() {
-    const [w, h] = exportDims();
+    let [w, h] = exportDims();
+    const LIMIT = IOS ? 16.7e6 : 140e6;
+    if (w * h > LIMIT) {
+      const k = Math.sqrt(LIMIT / (w * h)) * 0.98;
+      w = Math.floor(w * k); h = Math.floor(h * k);
+      toast(`This device can save up to about ${w.toLocaleString()} × ${h.toLocaleString()}, so that's the size you'll get.`, 6000);
+    }
     const dlg = $('dlgExport');
     exportCancel = false;
     $('expTitle').textContent = `Painting ${w.toLocaleString()} × ${h.toLocaleString()}…`;
