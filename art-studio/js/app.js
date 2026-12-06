@@ -515,6 +515,7 @@
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     await saveBlob(blob, `aether-${S.gen.id}-${S.seed}-${w}x${h}.${ext}`);
   }
+  let capNote = '';
   async function download() {
     if (S.filetype === 'video') { if (liveOn) setLive(false); return recordVideo(); }
     let [w, h] = exportDims();
@@ -522,8 +523,8 @@
     if (w * h > LIMIT) {
       const k = Math.sqrt(LIMIT / (w * h)) * 0.98;
       w = Math.floor(w * k); h = Math.floor(h * k);
-      toast(`This device can save up to about ${w.toLocaleString()} × ${h.toLocaleString()}, so that's the size you'll get.`, 6000);
-    }
+      capNote = ` (the largest size this device can make)`;
+    } else capNote = '';
     const dlg = $('dlgExport');
     exportCancel = false;
     $('expTitle').textContent = `Painting ${w.toLocaleString()} × ${h.toLocaleString()}…`;
@@ -550,7 +551,7 @@
   }
   async function saveBlob(blob, name, cv) {
     if (downloadsCap) {
-      try { await downloadsCap.save({ filename: name, data: blob }); toast('Saved ' + name); return; }
+      try { await downloadsCap.save({ filename: name, data: blob }); toast('Saved ' + name + capNote, capNote ? 6000 : 2600); return; }
       catch (e) {
         if (e && e.code === 'declined') { toast('Download cancelled'); return; }
         if (e && e.code === 'rate_limited') { toast('Another save is still open — try again in a moment'); return; }
@@ -564,7 +565,7 @@
     a.href = URL.createObjectURL(blob); a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 8000);
-    toast('Downloading ' + name);
+    toast('Downloading ' + name + capNote, capNote ? 6000 : 2600);
   }
   function showImage(blob) {
     const url = URL.createObjectURL(blob);
