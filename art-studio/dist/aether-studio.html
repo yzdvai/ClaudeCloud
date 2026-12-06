@@ -5021,6 +5021,122 @@ void main(){
   });
 })();
 
+/* ============================ PATTERNS ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const KINDS = [
+    { value: 'auto', label: 'Surprise me' }, { value: 'terrazzo', label: 'Terrazzo' }, { value: 'truchet', label: 'Truchet' },
+    { value: 'scales', label: 'Wave scales' }, { value: 'memphis', label: 'Memphis' }, { value: 'herringbone', label: 'Herringbone' }, { value: 'dots', label: 'Polka dots' },
+  ];
+  A.register({
+    id: 'patterns', name: 'Patterns', category: 'Art', blurb: 'Terrazzo, tiles, scales and more',
+    fx: { grain: 0.15, vignette: 0 },
+    params: [
+      P.palette(),
+      P.select('kind', 'Pattern', KINDS, 'auto'),
+      P.range('scale', 'Scale', 0.4, 2.5, 1),
+      P.range('density', 'Density', 0.3, 1.6, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const pal = A.getPalette(p.palette, rng);
+      const kind = rng.or(p.kind, rng.pick(KINDS.slice(1).map((k) => k.value)), p.kind);
+      const inks = pal.inks;
+      const bg = pal.bg;
+      ctx.fillStyle = C.rgba(bg); ctx.fillRect(0, 0, w, h);
+      const S = u * 0.08 * p.scale;           // base cell size
+      const pick = () => C.rgba(rng.pick(inks));
+      if (kind === 'terrazzo') {
+        const n = Math.round(((w * h) / (S * S)) * 1.6 * p.density);
+        for (let i = 0; i < n; i++) {
+          const x = rng.random() * w, y = rng.random() * h;
+          const r = S * Math.pow(rng.random(), 2.2) * 0.55 + S * 0.03;
+          const sides = rng.int(4, 8);
+          ctx.fillStyle = pick();
+          ctx.beginPath();
+          const rot = rng.range(0, TAU);
+          for (let k = 0; k < sides; k++) { const a = rot + (k / sides) * TAU + rng.range(-0.3, 0.3); const rr = r * rng.range(0.55, 1.1); k ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (kind === 'truchet') {
+        const cell = S * 1.1;
+        const lw = cell * 0.16 * p.density;
+        const c1 = rng.pick(inks), c2 = rng.pick(inks.filter((c) => c !== c1));
+        ctx.lineCap = 'round';
+        for (let y = 0; y < h + cell; y += cell) for (let x = 0; x < w + cell; x += cell) {
+          ctx.save(); ctx.translate(x + cell / 2, y + cell / 2); if (rng.chance(0.5)) ctx.rotate(Math.PI / 2);
+          ctx.strokeStyle = C.rgba(rng.chance(0.85) ? c1 : c2); ctx.lineWidth = lw;
+          ctx.beginPath(); ctx.arc(-cell / 2, -cell / 2, cell / 2, 0, Math.PI / 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cell / 2, cell / 2, cell / 2, Math.PI, Math.PI * 1.5); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (kind === 'scales') {
+        const r = S * 0.75;
+        const rings = Math.max(2, Math.round(4 * p.density));
+        const cols = rng.shuffle(inks).slice(0, 3);
+        for (let row = -1, y = -r; y < h + r * 2; row++, y += r * 0.5) {
+          const off = (row % 2) * r;
+          for (let x = -r * 2 + off; x < w + r * 2; x += r * 2) {
+            for (let k = 0; k < rings; k++) {
+              const rr = r * (1 - k / rings);
+              ctx.fillStyle = C.rgba(k % 2 ? bg : cols[(((row + k) % cols.length) + cols.length) % cols.length]);
+              ctx.beginPath(); ctx.arc(x, y + r, rr, Math.PI, 0); ctx.closePath(); ctx.fill();
+            }
+          }
+        }
+      } else if (kind === 'memphis') {
+        const n = Math.round(((w * h) / (S * S)) * 0.45 * p.density);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (let i = 0; i < n; i++) {
+          const x = rng.random() * w, y = rng.random() * h, s = S * rng.range(0.3, 0.8);
+          const col = pick(); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = S * 0.07;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, TAU));
+          const k = rng.int(0, 5);
+          ctx.beginPath();
+          if (k === 0) { ctx.arc(0, 0, s * 0.4, 0, TAU); ctx.fill(); }
+          else if (k === 1) { ctx.moveTo(-s / 2, s / 3); ctx.lineTo(0, -s / 2); ctx.lineTo(s / 2, s / 3); ctx.closePath(); ctx.stroke(); }
+          else if (k === 2) { for (let q = 0; q <= 16; q++) { const xx = -s + (q / 16) * s * 2; q ? ctx.lineTo(xx, Math.sin(q * 1.2) * s * 0.18) : ctx.moveTo(xx, 0); } ctx.stroke(); }
+          else if (k === 3) { ctx.moveTo(-s / 2, 0); ctx.lineTo(s / 2, 0); ctx.moveTo(0, -s / 2); ctx.lineTo(0, s / 2); ctx.stroke(); }
+          else if (k === 4) { ctx.arc(0, 0, s * 0.45, 0, Math.PI); ctx.stroke(); }
+          else { ctx.rect(-s / 3, -s / 3, s * 0.66, s * 0.66); ctx.stroke(); }
+          ctx.restore();
+        }
+      } else if (kind === 'herringbone') {
+        // staircase of horizontal and vertical bricks (L by 1, in brick-width units), repeated in bands, turned 45°
+        const Wb = S * 0.38, L = 3;
+        const gap = Math.max(0.8, u * 0.0016);
+        const cols = rng.shuffle(inks).slice(0, 3);
+        ctx.save(); ctx.translate(w / 2, h / 2); ctx.rotate(Math.PI / 4);
+        const R = Math.hypot(w, h) / 2 + L * Wb * 2;
+        const N = Math.ceil((2 * R) / Wb) + 2, M = Math.ceil(R / (L * Wb)) + 2;
+        for (let m = -M; m <= M; m++) {
+          for (let n = -N; n <= N; n++) {
+            const ox = (n + m * L) * Wb, oy = (n - m * L) * Wb;
+            if (Math.abs(ox) > R + L * Wb || Math.abs(oy) > R + L * Wb) continue;
+            const c1 = C.lerp(cols[((n + m) % 3 + 3) % 3], bg, rng.range(0, 0.2));
+            const c2 = C.lerp(cols[((n + m + 1) % 3 + 3) % 3], bg, rng.range(0, 0.2));
+            ctx.fillStyle = C.rgba(c1); ctx.fillRect(ox + gap / 2, oy + gap / 2, L * Wb - gap, Wb - gap);
+            ctx.fillStyle = C.rgba(c2); ctx.fillRect(ox + gap / 2, oy + Wb + gap / 2, Wb - gap, L * Wb - gap);
+          }
+        }
+        ctx.restore();
+      } else { // dots
+        const cell = S * 0.9;
+        const cols = rng.shuffle(inks).slice(0, 2);
+        for (let row = 0, y = cell / 2; y < h + cell; row++, y += cell * 0.866) {
+          for (let x = (row % 2) * cell / 2; x < w + cell; x += cell) {
+            ctx.fillStyle = C.rgba(cols[(row + Math.round(x / cell)) % 2 ? 0 : 1]);
+            ctx.beginPath(); ctx.arc(x, y, cell * 0.22 * p.density, 0, TAU); ctx.fill();
+          }
+        }
+      }
+      A.draw.paper(ctx, t, 0.6);
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -5382,6 +5498,7 @@ void main(){
     blobs: '3d shapes blob blobs glossy chrome metaballs spheres liquid-metal clay abstract-3d',
     cabin: 'cabin cozy winter snow snowy christmas-card village cottage snowfall hut',
     volcano: 'volcano volcanic lava eruption magma erupting',
+    patterns: 'pattern patterns terrazzo truchet tiles tile herringbone polka seamless memphis scales repeat',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
