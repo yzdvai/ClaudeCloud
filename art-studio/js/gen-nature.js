@@ -83,9 +83,9 @@ vec3 calcNormal(vec3 p, float t){
 
 vec3 sky(vec3 rd){
   float y = max(rd.y, 0.);
-  vec3 c = mix(uSkyHor, uSkyTop, pow(y, 0.45));
+  vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.4, 0., 1.), 0.7));
   float s = max(dot(rd, uSun), 0.);
-  c += uSunCol * pow(s, 6.) * 0.35 + uSunCol * pow(s, 64.) * 0.5;
+  c += uSunCol * pow(s, 8.) * 0.18 + uSunCol * pow(s, 64.) * 0.5;
   c += uSunCol * smoothstep(0.99955, 0.9997, s) * 6.;
   // clouds on a high plane
   if (rd.y > 0.) {
@@ -425,15 +425,15 @@ vec3 auroraAt(vec2 uv){
     if (float(c) >= uCurtains) break;
     float fc = float(c);
     float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3;
-    float y0 = uHorizon + 0.1 + 0.12 * fc + 0.16 * fbm(vec2(sx * 0.6, fc * 3.1 + uSeed.y * 10.), 4) + 0.08 * sin(sx * 1.3 + fc);
+    float y0 = uHorizon + 0.12 + 0.1 * fc + 0.28 * fbm(vec2(sx * 0.9, fc * 3.1 + uSeed.y * 10.), 5) + 0.07 * sin(sx * 2.1 + fc * 2.);
     float dy = uv.y - y0;
     if (dy < -0.02) continue;
     float edge = smoothstep(-0.02, 0.012, dy);
     float hgt = uHeight * (0.22 + 0.12 * fbm(vec2(sx * 1.7, fc), 3));
     float fade = exp(-max(dy, 0.) / hgt);
-    float rays = 0.45 + 0.55 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 22., dy * 1.5 + fc * 9.), 4));
+    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9.), 4));
     float fine = 0.7 + 0.3 * gnoise(vec2(sx * 90., dy * 2.));
-    float bright = (0.6 + 0.8 * smoothstep(-0.2, 0.4, fbm(vec2(sx * 1.2 + 3., fc * 1.7), 4)));
+    float bright = 0.15 + 1.4 * smoothstep(-0.25, 0.35, fbm(vec2(sx * 1.4 + 3., fc * 1.7), 4));
     vec3 col = mix(uA1, uA2, smoothstep(0.0, hgt * 1.4, dy));
     col = mix(col, uA3, smoothstep(hgt * 1.2, hgt * 3., dy) * 0.8);
     float lowGlow = exp(-max(dy, 0.) / 0.012) * 0.6;
@@ -541,9 +541,9 @@ float waveH(vec2 p){
 }
 vec3 sky(vec3 rd){
   float y = max(rd.y, 0.);
-  vec3 c = mix(uSkyHor, uSkyTop, pow(y, 0.32));
+  vec3 c = mix(uSkyHor, uSkyTop, pow(clamp(y / 0.34, 0., 1.), 0.75));
   float s = max(dot(rd, uSun), 0.);
-  c += uSunCol * pow(s, 7.) * 0.5 * (1. - y) + uSunCol * pow(s, 60.) * 0.8;
+  c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
   c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
   if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
   vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20.;

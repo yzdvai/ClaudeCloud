@@ -15,7 +15,8 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, size * 6, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < spikes; i++) {
+    const nSp = size < Math.min(ctx.canvas.width, ctx.canvas.height) * 0.0028 ? 0 : spikes;
+    for (let i = 0; i < nSp; i++) {
       const a = angle + (i * Math.PI * 2) / spikes;
       const len = size * (i % 2 ? 10 : 14);
       const lg = ctx.createLinearGradient(x, y, x + Math.cos(a) * len, y + Math.sin(a) * len);
@@ -61,29 +62,32 @@ void main(){
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
   float ca = cos(uAngle), sa = sin(uAngle);
   vec2 p = mat2(ca, sa, -sa, ca) * uv * uScale + uSeed.xy * 40.;
-  vec2 q = vec2(fbm(p, 6), fbm(p + vec2(5.2, 1.3), 6));
-  vec2 r = vec2(fbm(p + 3.2 * q + vec2(1.7, 9.2), 7), fbm(p + 3.2 * q + vec2(8.3, 2.8), 7));
-  float fv = fbm(p + 3.0 * r, 8);
-  float gas = smoothstep(-0.32 + (1. - uDensity) * 0.42, 0.5, fv + 0.35 * length(q) - 0.12);
-  gas = pow(gas, 1.3);
-  float fil = 1. - abs(fbm(p * 1.9 + 2.4 * r + 7.7, 7)) * 2.4;
-  fil = pow(clamp(fil, 0., 1.), 8.);
-  float l1 = exp(-dot(uv - uCore1, uv - uCore1) * 2.6);
-  float l2 = exp(-dot(uv - uCore2, uv - uCore2) * 4.5);
-  float light = 0.22 + 1.7 * l1 + 0.9 * l2;
-  vec3 c = mix(uC1, uC2, smoothstep(-0.35, 0.35, r.x - q.y * 0.5));
-  c = mix(c, uC3, smoothstep(0.15, 0.7, gas * l1) * 0.55);
-  vec3 em = c * gas * light * uGlow * 1.35;
-  em += mix(uC3, uC1, 0.35) * fil * gas * light * 0.55 * uGlow;
-  em += uC3 * l1 * l1 * 0.55 * uGlow * (0.4 + gas);
-  // faint large scale haze
-  em += mix(uC2, uC1, 0.5) * 0.05 * (0.6 + fbm(uv * 1.3 + 3.1, 4)) * uGlow;
-  // dust lanes
-  float dd = fbm(p * 1.35 + r * 1.8 + 31.7, 7);
-  float dust = smoothstep(0.02, 0.28, dd) * uDust;
-  float dustEdge = smoothstep(0.0, 0.08, dd) - smoothstep(0.08, 0.2, dd);
-  em *= 1. - 0.88 * dust;
-  em += uC4 * 0.25 * dustEdge * light * uDust * gas;
+  vec2 q = vec2(fbm(p, 5), fbm(p + vec2(5.2, 1.3), 5));
+  vec2 r = vec2(fbm(p + 2.2 * q + vec2(1.7, 9.2), 6), fbm(p + 2.2 * q + vec2(8.3, 2.8), 6));
+  float fv = fbm(p + 2.4 * r, 7);
+  float thr = -0.28 + (1. - uDensity) * 0.4;
+  // two emission channels, like narrow-band telescope filters
+  float g1 = smoothstep(thr, thr + 0.6, fv + 0.3 * length(q) - 0.1);
+  float g2 = smoothstep(thr + 0.05, thr + 0.7, fbm(p * 0.8 + 1.8 * r.yx + 11.3, 6) + 0.25 * q.x);
+  g1 = pow(g1, 1.6); g2 = pow(g2, 1.8);
+  float gas = max(g1, g2);
+  // wispy filaments
+  float fil = 1. - abs(fbm(p * 2.2 + 2. * r + 7.7, 6)) * 2.6;
+  fil = pow(clamp(fil, 0., 1.), 10.);
+  float l1 = exp(-dot(uv - uCore1, uv - uCore1) * 2.2);
+  float l2 = exp(-dot(uv - uCore2, uv - uCore2) * 4.);
+  float light = 0.3 + 1.8 * l1 + 0.9 * l2;
+  vec3 em = (uC1 * g1 * 1.25 + uC2 * g2 * 1.05) * light * uGlow;
+  em += mix(uC1, uC3, 0.5) * fil * gas * light * 0.7 * uGlow;
+  float core = exp(-dot(uv - uCore1, uv - uCore1) * 30.);
+  em += uC3 * core * (0.12 + gas) * 1.2 * uGlow;
+  em += mix(uC2, uC1, 0.5) * 0.045 * (0.6 + fbm(uv * 1.3 + 3.1, 4)) * uGlow;
+  // dust lanes with soft edges
+  float dd = fbm(p * 1.2 + r * 1.4 + 31.7, 6);
+  float dust = smoothstep(0.04, 0.32, dd) * uDust;
+  float dustEdge = smoothstep(0.0, 0.1, dd) - smoothstep(0.1, 0.24, dd);
+  em *= 1. - 0.9 * dust;
+  em += uC4 * 0.3 * dustEdge * light * uDust * gas;
   vec3 bg = vec3(0.004, 0.005, 0.012) + uC4 * 0.04;
   vec3 stars = starField(uv * 1.2 + uSeed.zw * 9., uStars, 1.1, uSeed.z) * (1. - 0.92 * dust) * (1. - 0.55 * clamp(gas * light, 0., 1.));
   vec3 col = bg + em + stars;
@@ -129,7 +133,7 @@ vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arm
   d.y /= max(cos(tilt), 0.12);
   float r = length(d);
   float th = atan(d.y, d.x);
-  float warp = 0.35 * fbm(d * 3. + uSeed.xy * 10., 4);
+  float warp = 0.6 * fbm(d * 3. + uSeed.xy * 10., 4);
   float k = arms / tan(pitch);
   float ph = arms * th - log(r + 0.02) * k + warp * 3.;
   float arm = pow(0.5 + 0.5 * cos(ph), 2.5);
@@ -140,7 +144,7 @@ vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arm
   float knots = smoothstep(0.18, 0.42, clump) * armSharp * smoothstep(0.08, 0.25, r) * knotsAmt;
   float dustLane = pow(0.5 + 0.5 * cos(ph + 0.75), 9.) * smoothstep(0.06, 0.22, r) * (0.55 + 0.9 * fbm(d * 14. + 4.1, 4));
   vec3 col = uCoreCol * bulge * (1.4 + bulgeAmt * 1.5);
-  col += uArmCol * disk * (0.18 + 1.25 * arm) * (0.75 + 0.6 * clump);
+  col += uArmCol * disk * (0.32 + 1.2 * arm) * (0.7 + 0.7 * clump);
   col += uKnotCol * knots * disk * 3.5;
   col += vec3(1.) * armSharp * disk * 0.25;
   col *= 1. - clamp(dustAmt * dustLane * 1.2, 0., 0.92) * smoothstep(0.0, 0.12, disk);
@@ -226,8 +230,9 @@ uniform vec2 uSpot;
 float ringDensity(float rr){
   float x = (rr - uR1) / (uR2 - uR1);
   if (x < 0. || x > 1.) return 0.;
-  float bands = 0.55 + 0.45 * sin(rr * 90. + gnoise(vec2(rr * 25., uSeed.x * 9.)) * 3.);
-  bands *= 0.6 + 0.4 * gnoise(vec2(rr * 160., 3.1)) + 0.4;
+  float bands = 0.5 + 0.9 * fbm(vec2(rr * 14., uSeed.x * 9.), 6);
+  bands *= 0.75 + 0.25 * sin(rr * 240. + gnoise(vec2(rr * 30., 1.7)) * 4.);
+  bands = clamp(bands, 0.05, 1.);
   float gap = smoothstep(0.015, 0.03, abs(x - 0.62));
   float gap2 = smoothstep(0.006, 0.014, abs(x - 0.82));
   float edge = smoothstep(0., 0.06, x) * smoothstep(1., 0.9, x);
@@ -240,11 +245,14 @@ vec3 surface(vec3 n, out float spec, out float emiss, out float night){
   if (uType < 0.5) { // gas giant
     float lat = n.y;
     float turb = fbm3(n * vec3(3., 9., 3.) + uSeed.xyz * 5., 6);
-    float b = lat * 7.5 + turb * 1.1;
-    float t1 = 0.5 + 0.5 * sin(b * 3.1);
-    float t2 = 0.5 + 0.5 * sin(b * 7.3 + 1.7);
-    vec3 col = mix(uA, uB, t1);
-    col = mix(col, uC, smoothstep(0.55, 0.95, t2) * 0.6);
+    float eddy = fbm3(n * vec3(5., 26., 5.) + uSeed.zyx * 3., 5);
+    float b = lat * 7.5 + turb * 0.9 + eddy * 0.35;
+    float t1 = 0.5 + 0.5 * sin(b * 2.3);
+    float t2 = 0.5 + 0.5 * sin(b * 5.9 + 1.7);
+    float t3 = fbm(vec2(b * 6., 3.7), 3);
+    vec3 col = mix(uA, uB, smoothstep(0.1, 0.9, t1 * 0.65 + t2 * 0.35));
+    col = mix(col, uC, smoothstep(0.65, 0.98, t2) * 0.45);
+    col *= 0.88 + 0.24 * t3;
     col = mix(col, uD, smoothstep(0.2, 0.5, fbm3(n * vec3(6., 22., 6.) + 3.3, 5)) * 0.35);
     // great storm
     vec2 sp = vec2(atan(n.x, n.z), n.y);
@@ -674,23 +682,32 @@ void main(){
     ctx.fill();
   }
   A.draw.pine = drawPine;
-  function drawTree(ctx, t, x, y, size, col) { // lone broadleaf tree silhouette, recursive branches
+  function drawTree(ctx, t, x, y, size, col) { // bare tree silhouette with fine twigs
     const { rng } = t;
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     function branch(x0, y0, len, ang, wdt, depth) {
+      const bend = rng.range(-0.25, 0.25);
       const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
-      ctx.lineWidth = wdt;
-      ctx.beginPath(); ctx.moveTo(x0, y0);
-      ctx.quadraticCurveTo(x0 + Math.cos(ang + 0.2) * len * 0.5, y0 + Math.sin(ang + 0.2) * len * 0.5, x1, y1);
-      ctx.stroke();
-      if (depth <= 0 || len < size * 0.02) {
-        ctx.beginPath(); ctx.arc(x1, y1, size * rng.range(0.035, 0.07), 0, Math.PI * 2); ctx.fill();
-        return;
+      const cx = x0 + Math.cos(ang + bend) * len * 0.5, cy = y0 + Math.sin(ang + bend) * len * 0.5;
+      ctx.lineWidth = Math.max(0.6, wdt);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+      if (depth <= 0 || wdt < 0.5) return;
+      const k = depth > 5 ? 2 : rng.int(2, 3);
+      for (let i = 0; i < k; i++) {
+        const spread = rng.range(0.25, 0.6) * (i % 2 ? 1 : -1);
+        // branches lean upward and outward
+        let na = ang + spread;
+        na += (-Math.PI / 2 - na) * 0.12;
+        branch(x1, y1, len * rng.range(0.62, 0.8), na, wdt * 0.62, depth - 1);
       }
-      const k = rng.int(2, 3);
-      for (let i = 0; i < k; i++) branch(x1, y1, len * rng.range(0.62, 0.8), ang + rng.range(-0.75, 0.75), wdt * 0.66, depth - 1);
     }
-    branch(x, y, size * 0.32, -Math.PI / 2 + rng.range(-0.08, 0.08), size * 0.05, 6);
+    // trunk with a slight flare at the base
+    ctx.beginPath(); ctx.moveTo(x - size * 0.05, y + 2); ctx.quadraticCurveTo(x - size * 0.02, y - size * 0.1, x - size * 0.012, y - size * 0.22);
+    ctx.lineTo(x + size * 0.012, y - size * 0.22); ctx.quadraticCurveTo(x + size * 0.02, y - size * 0.1, x + size * 0.05, y + 2); ctx.fill();
+    const lean = rng.range(-0.12, 0.12);
+    branch(x, y - size * 0.2, size * 0.2, -Math.PI / 2 + lean, size * 0.024, 8);
+    branch(x, y - size * 0.15, size * 0.16, -Math.PI / 2 + lean - 0.5, size * 0.016, 7);
+    branch(x, y - size * 0.17, size * 0.16, -Math.PI / 2 + lean + 0.5, size * 0.016, 7);
   }
   A.draw.tree = drawTree;
 

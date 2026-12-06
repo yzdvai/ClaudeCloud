@@ -252,10 +252,10 @@ vec3 starField(vec2 uv, float density, float bright, float seed){
       vec2 cid = id + vec2(x, y);
       vec3 h = hash32(cid + seed * 17.13 + fl * 91.7);
       vec2 pos = (cid + 0.15 + 0.7 * h.xy) * cell;
-      float mag = pow(h.z, mix(6., 14., fl / 3.));
-      float r = cell * mix(0.035, 0.08, mag);
+      float mag = pow(h.z, mix(5., 12., fl / 3.));
+      float r = cell * mix(0.006, 0.05, mag) * (0.6 + 0.4 * h.x);
       float d = length(uv - pos);
-      float b = starShape(d, r) * (0.25 + 3.5 * mag) * bright;
+      float b = starShape(d, r) * (0.6 + 4.5 * mag) * bright;
       float tint = hash12(cid * 3.7 + fl);
       vec3 sc = tint < 0.33 ? vec3(0.72, 0.82, 1.) : (tint < 0.8 ? vec3(1., 0.98, 0.94) : vec3(1., 0.82, 0.62));
       col += sc * b;
