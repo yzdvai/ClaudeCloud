@@ -28,6 +28,7 @@
     ctx.fill();
   }
   A.register({
+    animated: true,
     id: 'bokeh', name: 'Bokeh Lights', category: 'Abstract', blurb: 'Out-of-focus lights glowing in the dark',
     fx: { grain: 0.18, vignette: 0.35 },
     params: [
@@ -63,7 +64,9 @@
           const yc = h * bandY + (x - w / 2) * Math.tan(bandA) + noise.n2(x / u * 1.5, 3.3) * u * 0.15;
           const y = rng.chance(0.75) ? yc + rng.gauss(0, u * 0.18) : rng.random() * h;
           const r = u * rng.range(L.r[0], L.r[1]) * p.size;
-          bokehDisc(ctx, x, y, r, rng.pick(cols), L.a * p.glow * rng.range(0.5, 1.2), p.shape, rng.range(0, 1) * 0.1 + 0.3);
+          const col = rng.pick(cols), a0 = L.a * p.glow * rng.range(0.5, 1.2), rot = rng.range(0, 1) * 0.1 + 0.3;
+          const breathe = t.time ? 0.8 + 0.2 * Math.sin(t.time * (0.6 + (i % 5) * 0.15) + i) : 1;
+          bokehDisc(ctx, x + Math.sin(t.time * 0.15 + i) * u * 0.02, y + Math.cos(t.time * 0.12 + i * 1.3) * u * 0.015, r, col, a0 * breathe, p.shape, rot);
         }
         await t.job.yield();
       }
@@ -113,6 +116,7 @@
     ctx.restore();
   }
   A.register({
+    animated: true,
     id: 'blossom', name: 'Cherry Blossom', category: 'Art', blurb: 'A flowering branch in spring light',
     fx: { grain: 0.15, vignette: 0.1 },
     params: [
@@ -205,8 +209,11 @@
       // falling petals
       const np = Math.round(60 * p.petals * t.aspect);
       for (let i = 0; i < np; i++) {
-        const x = rng.random() * w, y = rng.random() * h, r = fr * rng.range(0.25, 0.5);
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, TAU)); ctx.scale(1, rng.range(0.3, 0.8));
+        const x0 = rng.random() * w, y0 = rng.random() * h, r = fr * rng.range(0.25, 0.5);
+        const rot0 = rng.range(0, TAU), sq = rng.range(0.3, 0.8);
+        const tt = t.time, sp = 0.6 + (i % 5) * 0.12;
+        const y = ((y0 + tt * h * 0.05 * sp) % (h * 1.1)) - h * 0.05, x = x0 + tt * u * 0.03 * sp + Math.sin(tt * 1.3 + i) * u * 0.01 * (tt ? 1 : 0);
+        ctx.save(); ctx.translate(((x % w) + w) % w, y); ctx.rotate(rot0 + tt * sp); ctx.scale(1, tt ? 0.3 + 0.5 * Math.abs(Math.sin(tt * sp + i)) : sq);
         ctx.fillStyle = C.rgba(petal, rng.range(0.5, 0.9));
         ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r, 0, 0, r); ctx.quadraticCurveTo(-r, 0, 0, -r); ctx.fill();
         ctx.restore();
@@ -483,7 +490,7 @@ void main(){
   if (ch < uTrails) {
     float wob = sin(uv.y * 18. + ch * 40.) * 0.08 + gnoise(vec2(uv.y * 6., ci)) * 0.12;
     float xx = fract(cx) - 0.5 - wob;
-    float dropY = mix(-0.5, 0.5, hash12(vec2(ci, 7.3 + uSeed.y * 9.)));
+    float dropY = fract(hash12(vec2(ci, 7.3 + uSeed.y * 9.)) - uTime * (0.04 + 0.06 * ch)) * 1.3 - 0.65;
     float tw = 0.1 + 0.08 * ch;
     trail = smoothstep(tw, tw * 0.4, abs(xx)) * step(dropY, uv.y) * smoothstep(dropY + 0.9, dropY, uv.y);
     float R = 0.018 * uSize * (0.8 + 0.6 * ch);
@@ -533,6 +540,7 @@ void main(){
     return out;
   }
   A.register({
+    animated: true,
     id: 'rain', name: 'Rainy Window', category: 'Abstract', blurb: 'Raindrops on glass over glowing lights',
     fx: { grain: 0.12, vignette: 0.3, glow: 0.35 },
     params: [

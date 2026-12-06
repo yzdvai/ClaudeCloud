@@ -3675,6 +3675,7 @@ void main(){
     ctx.fill();
   }
   A.register({
+    animated: true,
     id: 'bokeh', name: 'Bokeh Lights', category: 'Abstract', blurb: 'Out-of-focus lights glowing in the dark',
     fx: { grain: 0.18, vignette: 0.35 },
     params: [
@@ -3710,7 +3711,9 @@ void main(){
           const yc = h * bandY + (x - w / 2) * Math.tan(bandA) + noise.n2(x / u * 1.5, 3.3) * u * 0.15;
           const y = rng.chance(0.75) ? yc + rng.gauss(0, u * 0.18) : rng.random() * h;
           const r = u * rng.range(L.r[0], L.r[1]) * p.size;
-          bokehDisc(ctx, x, y, r, rng.pick(cols), L.a * p.glow * rng.range(0.5, 1.2), p.shape, rng.range(0, 1) * 0.1 + 0.3);
+          const col = rng.pick(cols), a0 = L.a * p.glow * rng.range(0.5, 1.2), rot = rng.range(0, 1) * 0.1 + 0.3;
+          const breathe = t.time ? 0.8 + 0.2 * Math.sin(t.time * (0.6 + (i % 5) * 0.15) + i) : 1;
+          bokehDisc(ctx, x + Math.sin(t.time * 0.15 + i) * u * 0.02, y + Math.cos(t.time * 0.12 + i * 1.3) * u * 0.015, r, col, a0 * breathe, p.shape, rot);
         }
         await t.job.yield();
       }
@@ -3760,6 +3763,7 @@ void main(){
     ctx.restore();
   }
   A.register({
+    animated: true,
     id: 'blossom', name: 'Cherry Blossom', category: 'Art', blurb: 'A flowering branch in spring light',
     fx: { grain: 0.15, vignette: 0.1 },
     params: [
@@ -3852,8 +3856,11 @@ void main(){
       // falling petals
       const np = Math.round(60 * p.petals * t.aspect);
       for (let i = 0; i < np; i++) {
-        const x = rng.random() * w, y = rng.random() * h, r = fr * rng.range(0.25, 0.5);
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, TAU)); ctx.scale(1, rng.range(0.3, 0.8));
+        const x0 = rng.random() * w, y0 = rng.random() * h, r = fr * rng.range(0.25, 0.5);
+        const rot0 = rng.range(0, TAU), sq = rng.range(0.3, 0.8);
+        const tt = t.time, sp = 0.6 + (i % 5) * 0.12;
+        const y = ((y0 + tt * h * 0.05 * sp) % (h * 1.1)) - h * 0.05, x = x0 + tt * u * 0.03 * sp + Math.sin(tt * 1.3 + i) * u * 0.01 * (tt ? 1 : 0);
+        ctx.save(); ctx.translate(((x % w) + w) % w, y); ctx.rotate(rot0 + tt * sp); ctx.scale(1, tt ? 0.3 + 0.5 * Math.abs(Math.sin(tt * sp + i)) : sq);
         ctx.fillStyle = C.rgba(petal, rng.range(0.5, 0.9));
         ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r, 0, 0, r); ctx.quadraticCurveTo(-r, 0, 0, -r); ctx.fill();
         ctx.restore();
@@ -4130,7 +4137,7 @@ void main(){
   if (ch < uTrails) {
     float wob = sin(uv.y * 18. + ch * 40.) * 0.08 + gnoise(vec2(uv.y * 6., ci)) * 0.12;
     float xx = fract(cx) - 0.5 - wob;
-    float dropY = mix(-0.5, 0.5, hash12(vec2(ci, 7.3 + uSeed.y * 9.)));
+    float dropY = fract(hash12(vec2(ci, 7.3 + uSeed.y * 9.)) - uTime * (0.04 + 0.06 * ch)) * 1.3 - 0.65;
     float tw = 0.1 + 0.08 * ch;
     trail = smoothstep(tw, tw * 0.4, abs(xx)) * step(dropY, uv.y) * smoothstep(dropY + 0.9, dropY, uv.y);
     float R = 0.018 * uSize * (0.8 + 0.6 * ch);
@@ -4180,6 +4187,7 @@ void main(){
     return out;
   }
   A.register({
+    animated: true,
     id: 'rain', name: 'Rainy Window', category: 'Abstract', blurb: 'Raindrops on glass over glowing lights',
     fx: { grain: 0.12, vignette: 0.3, glow: 0.35 },
     params: [
@@ -4347,7 +4355,7 @@ void main(){
   const STORM_FS = `
 uniform vec3 uCloud, uFlash, uGlowCol;
 uniform vec2 uB0, uB1, uB2;   // where bolts leave the clouds (uv), z unused
-uniform float uNB, uHor, uSea, uRain, uDark;
+uniform float uNB, uHor, uSea, uRain, uDark, uFlashAmt;
 vec3 skyAt(vec2 uv){
   float y = uv.y - uHor;
   vec2 p = uv * vec2(1.6, 3.) + uSeed.xy * 20.;
@@ -4359,7 +4367,7 @@ vec3 skyAt(vec2 uv){
   if (uNB > 0.5) L += exp(-length((uv - uB0) * vec2(1., 1.6)) * 4.5);
   if (uNB > 1.5) L += exp(-length((uv - uB1) * vec2(1., 1.6)) * 4.5) * 0.8;
   if (uNB > 2.5) L += exp(-length((uv - uB2) * vec2(1., 1.6)) * 4.5) * 0.6;
-  col += uFlash * L * (0.25 + 0.9 * base) * 1.1;
+  col += uFlash * L * (0.25 + 0.9 * base) * 1.1 * uFlashAmt;
   col += uGlowCol * exp(-abs(y) * 9.) * 0.12;
   return col;
 }
@@ -4410,6 +4418,7 @@ void main(){
     'Green sky': { cloud: '#2c3a34', flash: '#e0ffe8', glow: '#7affb0' },
   };
   A.register({
+    animated: true,
     id: 'storm', name: 'Lightning Storm', category: 'Nature', blurb: 'Thunderbolts tearing through the night',
     fx: { grain: 0.15, vignette: 0.35, glow: 0.35 },
     params: [
@@ -4428,13 +4437,20 @@ void main(){
       const xs = [];
       for (let i = 0; i < 3; i++) xs.push(rng.range(-0.4, 0.4) * t.aspect);
       const tops = xs.map((x) => [x + rng.range(-0.05, 0.05), cloudBase + rng.range(-0.03, 0.05)]);
+      // in live mode the bolts strike, flicker and fade every couple of seconds
+      let flash = 1;
+      if (t.time) {
+        const period = 2.6, ph = t.time % period, k = Math.floor(t.time / period);
+        flash = ph < 0.08 ? 1 : ph < 0.16 ? 0.3 : ph < 0.24 ? 0.9 : Math.exp(-(ph - 0.24) * 7);
+        if ((k * 7919) % 5 === 3) flash *= 0.25;
+      }
       await t.shade(STORM_FS, {
         uCloud: f(lk.cloud), uFlash: f(lk.flash), uGlowCol: f(lk.glow), uB0: tops[0], uB1: tops[1], uB2: tops[2],
-        uNB: p.bolts, uHor: hor, uSea: p.sea ? 1 : 0, uRain: p.rain, uDark: 1,
+        uNB: p.bolts, uHor: hor, uSea: p.sea ? 1 : 0, uRain: p.rain, uDark: 1, uFlashAmt: 0.15 + 0.85 * flash,
       });
       const toPx = (x, y) => [w / 2 + x * h, h - y * h];
-      const flash = C.hex(lk.flash), glow = C.hex(lk.glow);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const flashC = C.hex(lk.flash), glow = C.hex(lk.glow);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = flash;
       const drawn = [];
       for (let b = 0; b < p.bolts; b++) {
         const [x0, y0] = toPx(tops[b][0], tops[b][1]);
@@ -4451,7 +4467,7 @@ void main(){
           const len = u * rng.range(0.06, 0.2);
           const ang = Math.PI / 2 + rng.sign() * rng.range(0.4, 1.1);
           const br = bolt(rng, s[0], s[1], s[0] + Math.cos(ang) * len, s[1] + Math.sin(ang) * len, 1.2, 6);
-          strokeBolt(ctx, br, wid * 0.45, flash, glow);
+          strokeBolt(ctx, br, wid * 0.45, flashC, glow);
           drawn.push([br, wid * 0.45]);
         }
       }
@@ -4459,10 +4475,10 @@ void main(){
       if (p.sea) {
         const hy = h - hor * h;
         ctx.save(); ctx.beginPath(); ctx.rect(0, hy, w, h - hy); ctx.clip();
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = 0.35 * flash;
         for (const [pts, wd] of drawn) {
           const refl = pts.map(([x, y]) => [x + Math.sin(y * 0.05) * u * 0.003, hy + (hy - y) * 0.9]);
-          strokeBolt(ctx, refl, wd, flash, glow);
+          strokeBolt(ctx, refl, wd, flashC, glow);
         }
         ctx.restore();
       }
@@ -4763,6 +4779,7 @@ void main(){
     ctx.fillStyle = tree; ctx.fillRect(x - w * 0.05, y - h * 0.15, w * 0.1, h * 0.15);
   }
   A.register({
+    animated: true,
     id: 'cabin', name: 'Winter Cabin', category: 'Nature', blurb: 'A warm light in the snowy woods',
     fx: { grain: 0.15, vignette: 0.3, glow: 0.3 },
     params: [
@@ -4858,7 +4875,9 @@ void main(){
       for (let i = 0; i < nf; i++) {
         const near = rng.chance(0.06);
         const r = near ? u * rng.range(0.006, 0.014) : u * rng.range(0.0012, 0.004);
-        const x = rng.random() * w, y = rng.random() * h;
+        const x0 = rng.random() * w, y0 = rng.random() * h;
+        const fall = t.time * h * (near ? 0.12 : 0.045) * (0.7 + (i % 7) * 0.08);
+        const y = ((y0 + fall) % (h + r * 2)) - r, x = x0 + Math.sin(t.time * 0.9 + i) * u * 0.006 * (t.time ? 1 : 0);
         if (near) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; }
         else ctx.fillStyle = `rgba(255,255,255,${rng.range(0.4, 0.9)})`;
         ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();

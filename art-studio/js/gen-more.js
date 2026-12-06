@@ -9,7 +9,7 @@
   const STORM_FS = `
 uniform vec3 uCloud, uFlash, uGlowCol;
 uniform vec2 uB0, uB1, uB2;   // where bolts leave the clouds (uv), z unused
-uniform float uNB, uHor, uSea, uRain, uDark;
+uniform float uNB, uHor, uSea, uRain, uDark, uFlashAmt;
 vec3 skyAt(vec2 uv){
   float y = uv.y - uHor;
   vec2 p = uv * vec2(1.6, 3.) + uSeed.xy * 20.;
@@ -21,7 +21,7 @@ vec3 skyAt(vec2 uv){
   if (uNB > 0.5) L += exp(-length((uv - uB0) * vec2(1., 1.6)) * 4.5);
   if (uNB > 1.5) L += exp(-length((uv - uB1) * vec2(1., 1.6)) * 4.5) * 0.8;
   if (uNB > 2.5) L += exp(-length((uv - uB2) * vec2(1., 1.6)) * 4.5) * 0.6;
-  col += uFlash * L * (0.25 + 0.9 * base) * 1.1;
+  col += uFlash * L * (0.25 + 0.9 * base) * 1.1 * uFlashAmt;
   col += uGlowCol * exp(-abs(y) * 9.) * 0.12;
   return col;
 }
@@ -72,6 +72,7 @@ void main(){
     'Green sky': { cloud: '#2c3a34', flash: '#e0ffe8', glow: '#7affb0' },
   };
   A.register({
+    animated: true,
     id: 'storm', name: 'Lightning Storm', category: 'Nature', blurb: 'Thunderbolts tearing through the night',
     fx: { grain: 0.15, vignette: 0.35, glow: 0.35 },
     params: [
@@ -90,13 +91,20 @@ void main(){
       const xs = [];
       for (let i = 0; i < 3; i++) xs.push(rng.range(-0.4, 0.4) * t.aspect);
       const tops = xs.map((x) => [x + rng.range(-0.05, 0.05), cloudBase + rng.range(-0.03, 0.05)]);
+      // in live mode the bolts strike, flicker and fade every couple of seconds
+      let flash = 1;
+      if (t.time) {
+        const period = 2.6, ph = t.time % period, k = Math.floor(t.time / period);
+        flash = ph < 0.08 ? 1 : ph < 0.16 ? 0.3 : ph < 0.24 ? 0.9 : Math.exp(-(ph - 0.24) * 7);
+        if ((k * 7919) % 5 === 3) flash *= 0.25;
+      }
       await t.shade(STORM_FS, {
         uCloud: f(lk.cloud), uFlash: f(lk.flash), uGlowCol: f(lk.glow), uB0: tops[0], uB1: tops[1], uB2: tops[2],
-        uNB: p.bolts, uHor: hor, uSea: p.sea ? 1 : 0, uRain: p.rain, uDark: 1,
+        uNB: p.bolts, uHor: hor, uSea: p.sea ? 1 : 0, uRain: p.rain, uDark: 1, uFlashAmt: 0.15 + 0.85 * flash,
       });
       const toPx = (x, y) => [w / 2 + x * h, h - y * h];
-      const flash = C.hex(lk.flash), glow = C.hex(lk.glow);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const flashC = C.hex(lk.flash), glow = C.hex(lk.glow);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = flash;
       const drawn = [];
       for (let b = 0; b < p.bolts; b++) {
         const [x0, y0] = toPx(tops[b][0], tops[b][1]);
@@ -113,7 +121,7 @@ void main(){
           const len = u * rng.range(0.06, 0.2);
           const ang = Math.PI / 2 + rng.sign() * rng.range(0.4, 1.1);
           const br = bolt(rng, s[0], s[1], s[0] + Math.cos(ang) * len, s[1] + Math.sin(ang) * len, 1.2, 6);
-          strokeBolt(ctx, br, wid * 0.45, flash, glow);
+          strokeBolt(ctx, br, wid * 0.45, flashC, glow);
           drawn.push([br, wid * 0.45]);
         }
       }
@@ -121,10 +129,10 @@ void main(){
       if (p.sea) {
         const hy = h - hor * h;
         ctx.save(); ctx.beginPath(); ctx.rect(0, hy, w, h - hy); ctx.clip();
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = 0.35 * flash;
         for (const [pts, wd] of drawn) {
           const refl = pts.map(([x, y]) => [x + Math.sin(y * 0.05) * u * 0.003, hy + (hy - y) * 0.9]);
-          strokeBolt(ctx, refl, wd, flash, glow);
+          strokeBolt(ctx, refl, wd, flashC, glow);
         }
         ctx.restore();
       }
@@ -425,6 +433,7 @@ void main(){
     ctx.fillStyle = tree; ctx.fillRect(x - w * 0.05, y - h * 0.15, w * 0.1, h * 0.15);
   }
   A.register({
+    animated: true,
     id: 'cabin', name: 'Winter Cabin', category: 'Nature', blurb: 'A warm light in the snowy woods',
     fx: { grain: 0.15, vignette: 0.3, glow: 0.3 },
     params: [
@@ -520,7 +529,9 @@ void main(){
       for (let i = 0; i < nf; i++) {
         const near = rng.chance(0.06);
         const r = near ? u * rng.range(0.006, 0.014) : u * rng.range(0.0012, 0.004);
-        const x = rng.random() * w, y = rng.random() * h;
+        const x0 = rng.random() * w, y0 = rng.random() * h;
+        const fall = t.time * h * (near ? 0.12 : 0.045) * (0.7 + (i % 7) * 0.08);
+        const y = ((y0 + fall) % (h + r * 2)) - r, x = x0 + Math.sin(t.time * 0.9 + i) * u * 0.006 * (t.time ? 1 : 0);
         if (near) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; }
         else ctx.fillStyle = `rgba(255,255,255,${rng.range(0.4, 0.9)})`;
         ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
