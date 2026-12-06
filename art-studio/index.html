@@ -176,6 +176,7 @@ dialog.opts{width:min(1100px,96vw)}
       <span>Aether</span><small>art studio</small>
     </div>
     <div class="hdr-actions">
+      <button class="ghost" id="btnIdeas" title="Inspiration: hand-picked looks (I)"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/></svg><span class="lbl">Inspiration</span></button>
       <button class="ghost" id="btnGallery" title="Your saved favorites (G)"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="lbl">Favorites</span><span class="count" id="favCount">0</span></button>
       <button class="ghost" id="btnHelp" title="Tips and shortcuts (?)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><circle cx="12" cy="17.2" r=".4"/></svg><span class="lbl">Help</span></button>
     </div>
@@ -264,6 +265,7 @@ dialog.opts{width:min(1100px,96vw)}
     <kbd>F</kbd><span>Save to favorites</span>
     <kbd>← →</kbd><span>Step through your recent creations</span>
     <kbd>G</kbd><span>Open favorites</span>
+    <kbd>I</kbd><span>Inspiration: hand-picked looks</span>
     <kbd>V</kbd><span>View the preview full screen</span>
     <kbd>L</kbd><span>Live: watch animated styles move (then choose Video to download a clip)</span>
   </div>
@@ -281,6 +283,7 @@ dialog.opts{width:min(1100px,96vw)}
   <div class="export-p"><i id="expBar"></i></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
+<dialog id="dlgIdeas" class="opts"><div class="dlg-h"><h3>Inspiration</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted" style="margin-top:0">Hand-picked looks. Tap one to open it, then make it yours.</p><div class="optgrid" id="ideaGrid"></div></div></dialog>
 <dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
 <dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"><video id="viewVid" controls loop playsinline muted hidden style="max-width:100%;display:block;margin:auto;border-radius:6px"></video></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

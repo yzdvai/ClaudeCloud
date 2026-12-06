@@ -597,6 +597,7 @@
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
+    else if (k === 'i') openIdeas();
     else if (k === 'v') fullView();
     else if (k === '?' || k === 'h') $('dlgHelp').showModal();
     else if (e.key === 'ArrowLeft' && !e.target.matches('input')) goHistory(-1);
@@ -604,6 +605,42 @@
   });
   let rt;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layoutFrame(); scheduleRender(0); }, 200); });
+
+  /* ---------- inspiration: curated looks ---------- */
+  const CURATED = [
+    ['alpine', 'p2', {}], ['nebula', 'r8', {}], ['planet', 'm4', { rings: 'yes' }], ['aurora', 'q7', {}], ['moon', 'd4', {}], ['blossom', 'a1', {}],
+    ['alpine', 'p8', {}], ['milkyway', 'q7', { ground: 'tree' }], ['underwater', 't1', { look: 'Deep blue' }], ['ink', 'a1', {}], ['cabin', 'cb1', { look: 'Moonlit' }], ['storm', 'b2', {}],
+    ['ocean', 's9', {}], ['dunes', 'k2', {}], ['blackhole', 'a1', {}], ['synthwave', 'b2', {}], ['blobs', 'bl5', { mat: 'pearl' }], ['fractal', 'q7', {}],
+  ];
+  let ideaToken = 0;
+  async function openIdeas() {
+    const dlg = $('dlgIdeas'); if (!dlg.open) dlg.showModal();
+    const my = ++ideaToken;
+    const list = CURATED.filter(([id]) => GL_OK || !A.byId(id).gl);
+    const grid = $('ideaGrid');
+    grid.style.setProperty('--ar', '16/9');
+    grid.innerHTML = list.map(([id, sd], i) => `<button class="loading" data-i="${i}" aria-label="${A.byId(id).name}" title="${A.byId(id).name}"></button>`).join('');
+    for (let i = 0; i < list.length; i++) {
+      if (my !== ideaToken || !dlg.open) return;
+      while (busy) await new Promise((r) => setTimeout(r, 120));
+      const [id, sd, prm] = list[i];
+      const g = A.byId(id);
+      try {
+        const cv = await A.render({ gen: g, seed: sd, params: prm, fx: Object.assign({ grain: 0.12, vignette: 0.2 }, g.fx || {}), w: 320, h: 180, isCancelled: () => my !== ideaToken || !dlg.open });
+        const btn = grid.querySelector(`[data-i="${i}"]`);
+        if (cv && btn) { btn.classList.remove('loading'); btn.appendChild(cv); }
+      } catch (e) { console.warn(e); }
+    }
+    grid.onclick = (e) => {
+      const b = e.target.closest('[data-i]'); if (!b) return;
+      const [id, sd, prm] = list[+b.dataset.i];
+      ideaToken++; dlg.close();
+      S.gen = null; S.fx.effect = 'none';
+      selectGen(id, { seed: sd, params: prm });
+    };
+  }
+  $('btnIdeas').onclick = openIdeas;
+  $('dlgIdeas').addEventListener('close', () => { ideaToken++; });
 
   /* ---------- describe your picture ---------- */
   const IDEAS = ['pink sunset over the ocean', 'snowy peaks above the clouds', 'neon city at night', 'oil painting of a galaxy', 'northern lights over a lake', 'cherry blossoms in the moonlight', 'golden desert dunes', 'black and gold marble', 'retro synthwave for my phone', 'total eclipse', 'pencil sketch of mountains', 'lavender fields'];
@@ -631,13 +668,18 @@
   function init() {
     if (!GL_OK) toast('3D graphics (WebGL2) are off in this browser, so some styles are unavailable. The art styles all work.', 8000);
     bindSizeControls(); buildSizeControls();
-    let start = 'nebula', seed = null;
+    let start = 'nebula', seed = null, params = null;
     const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)$/.exec(location.hash);
     if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; }
+    else {
+      // first look: one of the hand-picked pictures
+      const pool = CURATED.slice(0, 12).filter(([id]) => GL_OK || !A.byId(id).gl);
+      if (pool.length) { const c = pool[Math.floor(Math.random() * pool.length)]; start = c[0]; seed = c[1]; params = c[2]; }
+    }
     if (!GL_OK && A.byId(start).gl) { start = 'ink'; seed = null; }
     S.cat = A.byId(start).category;
     buildTabs(); buildCards();
-    selectGen(start, { newSeed: !seed, seed });
+    selectGen(start, { newSeed: !seed, seed, params });
     syncFavButton();
     renderIdeas();
     setTimeout(makeThumbs, 400);
