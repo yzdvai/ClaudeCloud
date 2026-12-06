@@ -34,6 +34,11 @@
     blossom: 'cherry blossom blossoms sakura flowers flower spring branch plum',
     city: 'city skyline urban buildings skyscrapers downtown metropolis',
     hills: 'hills countryside tuscany fields farm meadow lavender-fields village rolling',
+    storm: 'storm lightning thunder thunderstorm thunderbolt bolt stormy-sky',
+    geode: 'geode agate amethyst crystal crystals gem gemstone quartz mineral',
+    warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
+    rain: 'rain rainy raindrops drops window glass wet',
+    underwater: 'underwater undersea reef fish diving sea-floor',
   };
   const SYN = {
     pink: ['rose', 'sakura', 'pink', 'candy', 'peach', 'orchid', 'rose quartz'],

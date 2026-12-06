@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const root = path.resolve(__dirname, '..');
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 html = html.replace(/<!--SCRIPTS-->[\s\S]*<!--\/SCRIPTS-->/, () => {
-  const files = ['core', 'gen-space', 'gen-nature', 'gen-art', 'gen-abstract', 'gen-extra', 'effects', 'describe', 'app'];
+  const files = ['core', 'gen-space', 'gen-nature', 'gen-art', 'gen-abstract', 'gen-extra', 'gen-more', 'effects', 'describe', 'app'];
   return files.map((f) => {
     const js = fs.readFileSync(path.join(root, 'js', f + '.js'), 'utf8');
     if (/<\/script/i.test(js)) throw new Error(f + '.js contains </script');

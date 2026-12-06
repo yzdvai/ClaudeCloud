@@ -1,0 +1,277 @@
+/* Aether — more styles: lightning storm, geode, hyperspace */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const f = (hex) => C.f(C.hex(hex));
+
+  /* ============================ LIGHTNING STORM ============================ */
+  const STORM_FS = `
+uniform vec3 uCloud, uFlash, uGlowCol;
+uniform vec2 uB0, uB1, uB2;   // where bolts leave the clouds (uv), z unused
+uniform float uNB, uHor, uSea, uRain, uDark;
+vec3 skyAt(vec2 uv){
+  float y = uv.y - uHor;
+  vec2 p = uv * vec2(1.6, 3.) + uSeed.xy * 20.;
+  float cl = fbm(p + vec2(fbm(p * 0.8, 4), fbm(p * 0.8 + 3.3, 4)) * 1.2, 7);
+  float base = smoothstep(-0.35, 0.45, cl);
+  vec3 col = mix(uCloud * 0.35, uCloud, base) * (0.5 + 0.5 * smoothstep(-0.1, 0.6, y)) * uDark;
+  // clouds lit from inside by each bolt
+  float L = 0.;
+  if (uNB > 0.5) L += exp(-length((uv - uB0) * vec2(1., 1.6)) * 4.5);
+  if (uNB > 1.5) L += exp(-length((uv - uB1) * vec2(1., 1.6)) * 4.5) * 0.8;
+  if (uNB > 2.5) L += exp(-length((uv - uB2) * vec2(1., 1.6)) * 4.5) * 0.6;
+  col += uFlash * L * (0.25 + 0.9 * base) * 1.1;
+  col += uGlowCol * exp(-abs(y) * 9.) * 0.12;
+  return col;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  uv.y += 0.5;              // 0 at the bottom edge, 1 at the top
+  vec3 col;
+  if (uv.y >= uHor) col = skyAt(uv);
+  else if (uSea > 0.5) {
+    float d = uHor - uv.y;
+    vec2 r = vec2(uv.x + 0.006 * gnoise(vec2(uv.x * 10., d * 160.)), uHor + d * 1.3);
+    col = skyAt(r) * 0.45 + uCloud * 0.03;
+  } else col = uCloud * 0.04 + skyAt(vec2(uv.x, uHor + 0.01)) * 0.12 * exp(-(uHor - uv.y) * 6.);
+  // rain streaks
+  float sl = 0.25;
+  vec2 rp = vec2((uv.x + uv.y * sl) * 260., uv.y * 9.);
+  float streak = smoothstep(0.82, 1., gnoise(rp + uSeed.zw * 50.) * 0.5 + 0.5 + gnoise(rp * vec2(1., 0.3)) * 0.4);
+  col += vec3(0.7, 0.75, 0.85) * streak * 0.08 * uRain;
+  col = 1. - exp(-col * 1.4);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  function bolt(rng, x0, y0, x1, y1, rough, depth) {
+    let pts = [[x0, y0], [x1, y1]];
+    let disp = Math.hypot(x1 - x0, y1 - y0) * 0.22 * rough;
+    for (let it = 0; it < depth; it++) {
+      const np = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        np.push(a, [(a[0] + b[0]) / 2 + rng.gauss(0, disp), (a[1] + b[1]) / 2 + rng.gauss(0, disp * 0.25)]);
+      }
+      np.push(pts[pts.length - 1]);
+      pts = np; disp *= 0.55;
+    }
+    return pts;
+  }
+  function strokeBolt(ctx, pts, width, core, glow) {
+    const pass = (w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); };
+    pass(width * 14, C.rgba(glow, 0.05));
+    pass(width * 6, C.rgba(glow, 0.12));
+    pass(width * 2.2, C.rgba(glow, 0.45));
+    pass(width, C.rgba(core, 1));
+  }
+  const STORMS = {
+    'Violet night': { cloud: '#3a3550', flash: '#c9b8ff', glow: '#8a6cff' },
+    'Steel blue': { cloud: '#2f3a4a', flash: '#cfe3ff', glow: '#6aa8ff' },
+    'Sunset storm': { cloud: '#4a3036', flash: '#ffd7b0', glow: '#ff8a5c' },
+    'Green sky': { cloud: '#2c3a34', flash: '#e0ffe8', glow: '#7affb0' },
+  };
+  A.register({
+    id: 'storm', name: 'Lightning Storm', category: 'Nature', blurb: 'Thunderbolts tearing through the night',
+    fx: { grain: 0.15, vignette: 0.35, glow: 0.35 },
+    params: [
+      P.select('look', 'Sky', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(STORMS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('bolts', 'Bolts', 1, 3, 1, 1),
+      P.range('branches', 'Branches', 0, 1, 0.6),
+      P.range('rain', 'Rain', 0, 1.5, 0.7),
+      P.toggle('sea', 'Over the sea', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const lk = STORMS[rng.or(p.look, rng.pick(Object.keys(STORMS)), p.look)];
+      const hor = rng.range(0.22, 0.32);
+      const cloudBase = rng.range(0.62, 0.75);
+      // bolts: from the cloud base down to the horizon, in uv (y up, 0..1 of height) then pixels
+      const xs = [];
+      for (let i = 0; i < 3; i++) xs.push(rng.range(-0.4, 0.4) * t.aspect);
+      const tops = xs.map((x) => [x + rng.range(-0.05, 0.05), cloudBase + rng.range(-0.03, 0.05)]);
+      await t.shade(STORM_FS, {
+        uCloud: f(lk.cloud), uFlash: f(lk.flash), uGlowCol: f(lk.glow), uB0: tops[0], uB1: tops[1], uB2: tops[2],
+        uNB: p.bolts, uHor: hor, uSea: p.sea ? 1 : 0, uRain: p.rain, uDark: 1,
+      });
+      const toPx = (x, y) => [w / 2 + x * h, h - y * h];
+      const flash = C.hex(lk.flash), glow = C.hex(lk.glow);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const drawn = [];
+      for (let b = 0; b < p.bolts; b++) {
+        const [x0, y0] = toPx(tops[b][0], tops[b][1]);
+        const [x1, y1] = toPx(tops[b][0] + rng.range(-0.15, 0.15), hor - (p.sea ? 0 : 0.01));
+        const main = bolt(rng, x0, y0, x1, y1, 1, 8);
+        const wid = u * 0.0026 * (b === 0 ? 1 : 0.75);
+        strokeBolt(ctx, main, wid, [255, 255, 255], glow);
+        drawn.push([main, wid]);
+        // branches split off and fade
+        const nbr = Math.round(p.branches * 6);
+        for (let k = 0; k < nbr; k++) {
+          const si = rng.int(5, Math.floor(main.length * 0.7));
+          const s = main[si];
+          const len = u * rng.range(0.06, 0.2);
+          const ang = Math.PI / 2 + rng.sign() * rng.range(0.4, 1.1);
+          const br = bolt(rng, s[0], s[1], s[0] + Math.cos(ang) * len, s[1] + Math.sin(ang) * len, 1.2, 6);
+          strokeBolt(ctx, br, wid * 0.45, flash, glow);
+          drawn.push([br, wid * 0.45]);
+        }
+      }
+      // reflection on the water
+      if (p.sea) {
+        const hy = h - hor * h;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, hy, w, h - hy); ctx.clip();
+        ctx.globalAlpha = 0.35;
+        for (const [pts, wd] of drawn) {
+          const refl = pts.map(([x, y]) => [x + Math.sin(y * 0.05) * u * 0.003, hy + (hy - y) * 0.9]);
+          strokeBolt(ctx, refl, wd, flash, glow);
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+      // land silhouette if not sea
+      if (!p.sea) {
+        const hy = h - hor * h;
+        const ridge = A.ridge(t, hy, u * 0.05, 0.6);
+        ctx.fillStyle = '#05060a';
+        ctx.beginPath(); A.draw.smoothPath(ctx, ridge, false); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      }
+    },
+  });
+
+  /* ============================ GEODE ============================ */
+  const GEODE_FS = `
+uniform vec3 uC0, uC1, uC2, uC3, uCrystal, uRock, uBg;
+uniform float uBands, uCore, uSize, uWarp;
+uniform vec2 uC;
+vec3 ramp(float t){
+  t = fract(t) * 4.;
+  vec3 a = t < 1. ? uC0 : t < 2. ? uC1 : t < 3. ? uC2 : uC3;
+  vec3 b = t < 1. ? uC1 : t < 2. ? uC2 : t < 3. ? uC3 : uC0;
+  return mix(a, b, smoothstep(0.2, 0.8, fract(t)));
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  vec2 q = (uv - uC) / uSize;
+  float ang = atan(q.y, q.x);
+  // irregular outline: radius perturbed around the circle
+  float shape = 1. + 0.18 * uWarp * gnoise(vec2(cos(ang), sin(ang)) * 1.6 + uSeed.xy * 9.) + 0.06 * gnoise(vec2(cos(ang), sin(ang)) * 5. + 3.);
+  float d = length(q) / shape;
+  vec3 col = uBg * (0.85 + 0.15 * fbm(uv * 3., 4));
+  float px = 1.5 / (uRes.y * uSize);
+  if (d < 1.05) {
+    // rough rind
+    vec3 rind = uRock * (0.6 + 0.5 * fbm(q * 18., 4));
+    col = mix(col, rind, smoothstep(1.05, 1.05 - px * 2., d));
+    if (d < 0.97) {
+      // agate bands follow the outline inward, wobbling
+      float w = d + 0.035 * uWarp * fbm(q * 6. + uSeed.zw * 5., 5);
+      float t = w * uBands + 2.2 * uWarp * fbm(q * 1.4 + uSeed.yx * 7., 4);
+      t += 0.45 * sin(t * 0.63 + uSeed.z * 6.);   // uneven band widths
+      vec3 band = ramp(t * 0.25 + uSeed.x);
+      band *= 0.8 + 0.25 * smoothstep(0.1, 0.5, fract(t));
+      float line = smoothstep(0.06, 0.0, abs(fract(t) - 0.5) - 0.42);
+      band = mix(band, vec3(0.95, 0.94, 0.92), line * 0.55);
+      band += 0.04 * fbm(q * 40., 3);
+      col = mix(col, band, smoothstep(0.97, 0.97 - px * 2., d));
+      // crystal-lined hollow
+      if (w < uCore) {
+        vec2 g = q * 14.;
+        vec2 i = floor(g), fr = fract(g);
+        float d1 = 9., d2 = 9.; vec2 id = vec2(0.);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+          vec2 o = vec2(x, y) + hash22(i + vec2(x, y) + uSeed.xy * 7.);
+          float dd = length(o - fr);
+          if (dd < d1) { d2 = d1; d1 = dd; id = i + vec2(x, y); } else if (dd < d2) d2 = dd;
+        }
+        float facet = hash12(id);
+        vec3 cr = uCrystal * (0.55 + 0.6 * facet);
+        cr += vec3(1.) * pow(facet, 12.) * 0.9;                // glints
+        cr *= 0.75 + 0.35 * smoothstep(0.0, 0.08, d2 - d1);     // facet edges
+        float depth = smoothstep(uCore, uCore * 0.3, w);        // deeper = darker
+        cr *= 1. - depth * 0.55;
+        float rim = smoothstep(uCore, uCore - 0.04, w);
+        col = mix(col, cr, rim);
+        col = mix(col, vec3(0.97), smoothstep(0.02, 0., abs(w - uCore + 0.02)) * 0.5); // quartz lining
+      }
+    }
+  }
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const GEODES = {
+    'Amethyst': { bands: ['#4a2a6a', '#b9a3d6', '#e8e0f0', '#7a5aa0'], crystal: '#9a5cd6', rock: '#5a4a42' },
+    'Blue agate': { bands: ['#1d3c6e', '#7fa8d8', '#e6eef7', '#3a6aa8'], crystal: '#bcd8f2', rock: '#4a4a4a' },
+    'Fire agate': { bands: ['#7a1f10', '#e0703a', '#f6d2a8', '#b84418'], crystal: '#f2c27a', rock: '#4a3020' },
+    'Emerald': { bands: ['#0f4a32', '#5fbf8f', '#d8f2e4', '#1f7a52'], crystal: '#3ad18a', rock: '#3a3a32' },
+    'Rose': { bands: ['#7a2a4a', '#e8a0b8', '#fbe8ee', '#b8507a'], crystal: '#f2b8cc', rock: '#5a4848' },
+    'Onyx': { bands: ['#111111', '#8a8a8a', '#f2f2f0', '#3a3a3a'], crystal: '#d8d8d8', rock: '#2a2622' },
+  };
+  A.register({
+    id: 'geode', name: 'Geode', category: 'Abstract', blurb: 'Banded agate with a crystal heart',
+    fx: { grain: 0.1, vignette: 0.3, glow: 0.15 },
+    params: [
+      P.select('look', 'Stone', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(GEODES).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('bands', 'Bands', 6, 40, 18, 1),
+      P.range('core', 'Crystal hollow', 0, 0.7, 0.35),
+      P.range('size', 'Size', 0.4, 1.6, 1.15),
+      P.range('warp', 'Irregular', 0, 1.5, 0.8),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const g = GEODES[rng.or(p.look, rng.pick(Object.keys(GEODES)), p.look)];
+      const b = g.bands.map(f);
+      const bg = rng.pick([['#141416'], ['#1d1b19'], ['#e9e5df'], ['#0f1418']])[0];
+      await t.shade(GEODE_FS, {
+        uC0: b[0], uC1: b[1], uC2: b[2], uC3: b[3], uCrystal: f(g.crystal), uRock: f(g.rock), uBg: f(bg),
+        uBands: p.bands, uCore: p.core, uSize: p.size * 0.45, uWarp: p.warp, uC: [rng.range(-0.1, 0.1) * t.aspect, rng.range(-0.05, 0.05)],
+      });
+    },
+  });
+
+  /* ============================ HYPERSPACE ============================ */
+  const WARP_FS = `
+uniform vec3 uA, uB, uCore;
+uniform float uSpeed, uDensity, uTwist;
+uniform vec2 uC;
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y - uC;
+  float r = length(uv);
+  float a = atan(uv.y, uv.x) + uTwist * r;
+  vec3 col = vec3(0.);
+  for (int L = 0; L < 3; L++){
+    float fl = float(L);
+    float N = 260. + fl * 220.;
+    float sector = floor((a / TAU + 0.5) * N);
+    vec3 h = hash32(vec2(sector, fl * 17. + uSeed.x * 40.));
+    if (h.x > uDensity) continue;
+    float start = 0.05 + h.y * 0.9;
+    float len = (0.05 + 0.6 * h.z) * uSpeed;
+    float inStreak = smoothstep(start, start + 0.02, r) * smoothstep(start + len, start + len * 0.6, r);
+    float across = abs(fract((a / TAU + 0.5) * N) - 0.5) * 2.;
+    float thin = smoothstep(1., 0.15, across) * (0.4 + 0.6 * r);
+    vec3 c = mix(uA, uB, h.y);
+    col += c * inStreak * thin * (0.5 + 1.2 * h.z) * (1.2 - fl * 0.3);
+  }
+  col += uCore * exp(-r * 9.) * 1.5 + uA * exp(-r * 3.) * 0.25;
+  col = 1. - exp(-col * 1.5);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const WARPS = { 'Blue': ['#7ab8ff', '#ffffff', '#dbe9ff'], 'Violet': ['#b18aff', '#ff8ad8', '#f2e0ff'], 'Gold': ['#ffd27a', '#ffffff', '#fff1d0'], 'Emerald': ['#5affb0', '#c8fff0', '#e0fff4'], 'Red giant': ['#ff6a4a', '#ffd0a0', '#ffe6d6'] };
+  A.register({
+    id: 'warp', name: 'Hyperspace', category: 'Space', blurb: 'Stars stretched into light at warp speed',
+    fx: { grain: 0.08, vignette: 0.45, glow: 0.4 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(WARPS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('speed', 'Speed', 0.3, 2, 1),
+      P.range('density', 'Density', 0.1, 0.9, 0.45),
+      P.range('twist', 'Twist', -3, 3, 0),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const c = WARPS[rng.or(p.look, rng.pick(Object.keys(WARPS)), p.look)].map(f);
+      await t.shade(WARP_FS, { uA: c[0], uB: c[1], uCore: c[2], uSpeed: p.speed, uDensity: p.density, uTwist: p.twist, uC: [rng.range(-0.15, 0.15), rng.range(-0.08, 0.08)] });
+    },
+  });
+})();
