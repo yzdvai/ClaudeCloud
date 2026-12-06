@@ -31,6 +31,7 @@
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
   const timings = store.get('timings', {});
+  const GL_OK = A.hasWebGL2();
 
   /* ---------- sizes ---------- */
   function screenDims() {
@@ -68,14 +69,15 @@
     const gens = A.generators.filter((g) => g.category === S.cat);
     $('cards').innerHTML = gens.map((g) => {
       const th = thumbCache[g.id];
-      return `<button class="card" data-id="${g.id}" aria-pressed="${S.gen && S.gen.id === g.id}"><span class="th ${th ? '' : 'loading'}" id="th-${g.id}" style="${th ? `background-image:url(${th})` : ''}"></span><span class="nm">${g.name}</span><span class="bl">${g.blurb || ''}</span></button>`;
+      const off = g.gl && !GL_OK;
+      return `<button class="card${off ? ' off' : ''}" data-id="${g.id}" aria-pressed="${S.gen && S.gen.id === g.id}" ${off ? 'title="Needs WebGL2 graphics, which this browser has turned off"' : ''}><span class="th ${th || off ? '' : 'loading'}" id="th-${g.id}" style="${th ? `background-image:url(${th})` : ''}">${off ? '<em>Needs 3D graphics</em>' : ''}</span><span class="nm">${g.name}</span><span class="bl">${g.blurb || ''}</span></button>`;
     }).join('');
-    $('cards').onclick = (e) => { const b = e.target.closest('.card'); if (!b) return; selectGen(b.dataset.id, { newSeed: true }); };
+    $('cards').onclick = (e) => { const b = e.target.closest('.card'); if (!b) return; if (b.classList.contains('off')) { toast('This style needs 3D graphics (WebGL2), which this browser has turned off.'); return; } selectGen(b.dataset.id, { newSeed: true }); };
   }
   function markCards() { document.querySelectorAll('.card').forEach((c) => c.setAttribute('aria-pressed', String(S.gen && c.dataset.id === S.gen.id))); }
 
   async function makeThumbs() {
-    const todo = A.generators.filter((g) => !thumbCache[g.id]);
+    const todo = A.generators.filter((g) => !thumbCache[g.id] && (GL_OK || !g.gl));
     for (const g of todo) {
       await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
       while (busy) await new Promise((r) => setTimeout(r, 150));
@@ -311,7 +313,7 @@
   function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
   function surprise() {
     const r = A.rng(A.newSeed());
-    const g = r.pick(A.generators);
+    const g = r.pick(A.generators.filter((g) => GL_OK || !g.gl));
     selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
   }
   function updateHash() {
@@ -419,11 +421,12 @@
 
   /* ---------- start ---------- */
   function init() {
-    if (!A.hasWebGL2()) toast('Your browser has no WebGL2 — space and landscape styles may not work. Try Chrome, Edge, Firefox or Safari 15+.', 8000);
+    if (!GL_OK) toast('3D graphics (WebGL2) are off in this browser, so some styles are unavailable. The art styles all work.', 8000);
     bindSizeControls(); buildSizeControls();
     let start = 'nebula', seed = null;
     const m = /^#([a-z0-9]+)-([a-zA-Z0-9]+)$/.exec(location.hash);
     if (m && A.byId(m[1])) { start = m[1]; seed = m[2]; }
+    if (!GL_OK && A.byId(start).gl) { start = 'ink'; seed = null; }
     S.cat = A.byId(start).category;
     buildTabs(); buildCards();
     selectGen(start, { newSeed: !seed, seed });
