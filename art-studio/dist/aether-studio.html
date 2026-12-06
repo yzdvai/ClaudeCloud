@@ -5168,7 +5168,7 @@ void main(){
       const g = sampleGrid(src, 48, Math.max(8, Math.round(48 * h / w)));
       let sx = w / 2, sy = h / 2, bestVar = -1;
       for (let c = 0; c < 14; c++) {
-        const px = rng.range(0.32, 0.68), py = rng.range(0.32, 0.68);
+        const px = rng.range(0.4, 0.6), py = rng.range(0.4, 0.6);
         let m = 0, m2 = 0, k = 0;
         for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const l = g.lum(px * g.w + i, py * g.h + j); m += l; m2 += l * l; k++; }
         const v = m2 / k - (m / k) ** 2;
@@ -5177,7 +5177,7 @@ void main(){
       const rot = rng.range(0, Math.PI * 2);
       // magnify so the sampled disc stays on the source (capped to keep detail); the backdrop fills any gap
       const avail = Math.min(sx, sy, w - sx, h - sy) * 0.98;
-      const mag = Math.min(R / avail, 2);
+      const mag = R / avail;
       ctx.save();
       ctx.translate(w / 2, h / 2); ctx.scale(mag, mag); ctx.drawImage(src, -sx, -sy); ctx.setTransform(1, 0, 0, 1, 0, 0);
       for (let i = 0; i < n; i++) {

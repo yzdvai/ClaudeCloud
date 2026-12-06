@@ -4,7 +4,7 @@ Make high-quality wallpapers and art right in your browser: outer space, landsca
 
 No install, no account, no uploads: everything is generated on your own device.
 
-![A sample of what Aether makes](gallery/nebula.jpg)
+![A sample of what Aether makes](gallery/nebula-r8.jpg)
 
 ## Use it
 
@@ -13,15 +13,16 @@ No install, no account, no uploads: everything is generated on your own device.
 
 ### How it works for you
 
-1. **Describe your picture** ("pink sunset over the ocean", "snowy peaks above the clouds", "oil painting of a galaxy"), or **choose a style** from the four tabs.
-2. Press **New variation** (or <kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one.
-3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K).
-4. Add a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch), glow, color tweaks, film grain and vignette.
+1. **Describe your picture** ("pink sunset over the ocean", "snowy peaks above the clouds", "oil painting of a galaxy", "cozy winter cabin for my phone"), or **choose a style** from the four tabs.
+2. Press **New variation** (<kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one. **Shuffle colors** (<kbd>C</kbd>) keeps the scene and changes only its colors.
+3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
+4. Add a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope), glow, brightness, contrast, saturation, warmth, film grain and vignette.
 5. **Download** as PNG or JPG. Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
+6. **Live** (<kbd>L</kbd>): 19 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
 
 Every picture has a variation code. The same style, code and settings give the same picture at any size, so a preview you like downloads exactly as you saw it, only sharper.
 
-## 33 styles
+## 38 styles
 
 | Space | Nature | Art | Abstract |
 |---|---|---|---|
@@ -31,10 +32,11 @@ Every picture has a variation code. The same style, code and settings give the s
 | Black Hole | Northern Lights | Paper Cut | Synthwave |
 | Milky Way | Ocean Horizon | Low Poly | Silk |
 | Moon & Eclipse | Misty Forest | Stained Glass | Fractal Bloom |
-| | Rolling Hills | Mandala | Circle Packing |
+| Hyperspace | Rolling Hills | Mandala | Circle Packing |
 | | Underwater | Bauhaus | Bokeh Lights |
-| | | Cherry Blossom | Rainy Window |
-| | | City Lights | |
+| | Lightning Storm | Cherry Blossom | Rainy Window |
+| | Winter Cabin | City Lights | Geode |
+| | | | Glossy Shapes (3D) |
 
 ## Gallery
 
@@ -42,18 +44,20 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 
 | | | |
 |---|---|---|
-| ![Nebula](gallery/nebula.jpg) | ![Planet with rings](gallery/planet.jpg) | ![Black hole](gallery/blackhole.jpg) |
-| ![Total eclipse](gallery/moon.jpg) | ![Milky Way over a lone tree](gallery/milkyway.jpg) | ![Peaks above a sea of clouds](gallery/alpine.jpg) |
-| ![Northern lights](gallery/aurora.jpg) | ![Tropical ocean](gallery/ocean.jpg) | ![Underwater light rays](gallery/underwater.jpg) |
-| ![Red sand dunes](gallery/dunes.jpg) | ![Ink mountains](gallery/ink.jpg) | ![Cherry blossom at dusk](gallery/blossom.jpg) |
-| ![Synthwave](gallery/synthwave.jpg) | ![Fractal](gallery/fractal.jpg) | ![Flow field](gallery/flow.jpg) |
-| ![City lights](gallery/city.jpg) | ![Rainy window](gallery/rain.jpg) | ![Malachite marble](gallery/marble.jpg) |
-| ![Mandala](gallery/mandala.jpg) | ![Oil paint effect on mountains above the clouds](gallery/alpine-oil.jpg) | |
+| ![Nebula](gallery/nebula-r8.jpg) | ![Living world with rings](gallery/planet-m4.jpg) | ![Black hole](gallery/blackhole-a1.jpg) |
+| ![Total eclipse](gallery/moon-d4.jpg) | ![Milky Way over a bare tree](gallery/milkyway-q7.jpg) | ![Hyperspace with a twist](gallery/warp-s8.jpg) |
+| ![Lone peak above a sea of clouds](gallery/alpine-p2.jpg) | ![Golden lake among snowy peaks](gallery/alpine-p8.jpg) | ![Northern lights over a lake](gallery/aurora-q7.jpg) |
+| ![Tropical ocean](gallery/ocean-s9.jpg) | ![Underwater light rays](gallery/underwater-t1.jpg) | ![Lightning over the sea](gallery/storm-b2.jpg) |
+| ![Red dunes at sunset](gallery/dunes-k2.jpg) | ![Winter cabin at night](gallery/cabin-cb1.jpg) | ![Ink mountains](gallery/ink-a1.jpg) |
+| ![Cherry blossom at dusk](gallery/blossom-a1.jpg) | ![City lights](gallery/city-g1.jpg) | ![Rain on a window](gallery/rain-c3.jpg) |
+| ![Synthwave](gallery/synthwave-b2.jpg) | ![Fractal](gallery/fractal-q7.jpg) | ![Flow field](gallery/flow-q7.jpg) |
+| ![Pearl glossy shapes](gallery/blobs-bl5.jpg) | ![Geode](gallery/geode-b2.jpg) | ![Malachite marble](gallery/marble-c3.jpg) |
+| ![Mandala](gallery/mandala-r8.jpg) | ![Oil paint effect](gallery/alpine-p2-oil.jpg) | ![Kaleidoscope effect](gallery/nebula-r8-kaleido.jpg) |
 
 ## How it's made
 
 - **Plain HTML, CSS and JavaScript.** No libraries, no build step needed to run it. `tools/build.js` only inlines the scripts into the single-file version.
-- **GPU styles** (space, 3D terrain, ocean, aurora, marble, fractals and more) are GLSL fragment shaders rendered in **tiles**, so even 8K images render without hitting GPU limits. The terrain is ray-marched with soft shadows, water reflections, aerial fog and a cloud layer. The black hole bends light by integrating photon paths around a Schwarzschild mass.
+- **GPU styles** (space, 3D terrain, ocean, aurora, marble, fractals and more) are GLSL fragment shaders rendered in **tiles**, so even 8K images render without hitting GPU limits. The terrain is ray-marched with soft shadows, water reflections, aerial fog and a cloud layer, and it chooses its own camera: a tiny GPU probe measures the terrain along 24 candidate views and keeps the best-composed one. The black hole bends light by integrating photon paths around a Schwarzschild mass. Glossy Shapes are ray-marched signed-distance blobs.
 - **Canvas styles** (watercolor, ink, paper cut, mandala and others) are drawn with the 2D canvas using seeded randomness and simplex noise.
 - **Effects** (oil paint, halftone, pencil sketch and others) are post-processes that work on any style, measured relative to image size so previews match downloads.
 - **Deterministic:** a seeded random generator (sfc32) means a style, code and settings always reproduce the same picture.
@@ -70,7 +74,8 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | `js/gen-art.js` | Flow field, watercolor, ink, paper cut, low poly, stained glass, mandala, Bauhaus |
 | `js/gen-abstract.js` | Aura, marble, topography, synthwave, silk, fractal, circle packing |
 | `js/gen-extra.js` | Bokeh, cherry blossom, city lights, rolling hills, rainy window, underwater |
-| `js/effects.js` | Oil paint, pixel art, halftone, screen print, mosaic, pencil sketch |
+| `js/gen-more.js` | Lightning storm, geode, hyperspace, glossy shapes, winter cabin |
+| `js/effects.js` | Oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope |
 | `js/describe.js` | Turns a short description into a style and settings (keyword matching, offline) |
 | `js/app.js` | The user interface |
 | `tools/` | Build script and headless test, render and screenshot scripts (Playwright) |
@@ -80,5 +85,7 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 ```bash
 node tools/build.js                       # writes dist/aether-studio.html
 node tools/render-all.js /tmp/out 1280 720 # renders every style to PNG and reports errors
+node tools/check.js                       # renders every style twice and fails on errors or blank pictures
 node tools/e2e.js                         # clicks through the app and checks a download
+node tools/gallery.js                     # re-renders the README gallery
 ```
