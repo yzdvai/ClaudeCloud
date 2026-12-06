@@ -243,7 +243,7 @@ void main(){
   for (int L = 0; L < 3; L++){
     float fl = float(L);
     float N = 260. + fl * 220.;
-    float sector = floor((a / TAU + 0.5) * N);
+    float sector = mod(floor((a / TAU + 0.5) * N), N);   // wraps cleanly where the angle wraps
     vec3 h = hash32(vec2(sector, fl * 17. + uSeed.x * 40.));
     if (h.x > uDensity) continue;
     float start = 0.05 + fract(h.y + uTime * uSpeed * (0.15 + 0.3 * h.z)) * 0.9;
