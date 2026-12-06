@@ -14,7 +14,8 @@ uniform float uR, uWarp, uCount;
 void main(){
   vec2 fc = gl_FragCoord.xy + uOff;
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
-  vec2 p = uv + uWarp * 0.18 * vec2(fbm(uv * 1.4 + uSeed.xy * 10., 4), fbm(uv * 1.4 + uSeed.zw * 10. + 5., 4));
+  vec2 p = uv + uWarp * 0.18 * vec2(fbm(uv * 1.4 + uSeed.xy * 10. + uTime * 0.05, 4), fbm(uv * 1.4 + uSeed.zw * 10. + 5. - uTime * 0.04, 4));
+  p += 0.06 * vec2(sin(uTime * 0.31), cos(uTime * 0.23));
   vec3 acc = uBg * 0.25; float tw = 0.25;
   #define BLOB(P, Cc, I) if (float(I) < uCount) { float d = length(p - P); float w = exp(-d * d / (uR * uR)); acc += Cc * w; tw += w; }
   BLOB(uP0, uC0, 0) BLOB(uP1, uC1, 1) BLOB(uP2, uC2, 2) BLOB(uP3, uC3, 3) BLOB(uP4, uC4, 4)
@@ -33,6 +34,7 @@ void main(){
     'Ocean': ['#03045e', '#0077b6', '#00b4d8', '#90e0ef', '#caf0f8', '#023e8a'],
   };
   A.register({
+    animated: true,
     id: 'aura', name: 'Aura Gradient', category: 'Abstract', blurb: 'Soft glowing color clouds',
     fx: { grain: 0.35, vignette: 0 },
     params: [
@@ -68,7 +70,7 @@ void main(){
   float r = length(uv);
   float a = uSpin * exp(-r * 1.5);
   uv = mat2(cos(a), sin(a), -sin(a), cos(a)) * uv;
-  vec2 p = uv * uScale + uSeed.xy * 20.;
+  vec2 p = uv * uScale + uSeed.xy * 20. + vec2(0.02, 0.012) * uTime;
   vec2 q = vec2(fbm(p, 4), fbm(p + vec2(5.2, 1.3), 4));
   vec2 s = vec2(fbm(p + uWarp * 3.5 * q + vec2(1.7, 9.2), 5), fbm(p + uWarp * 3.5 * q + vec2(8.3, 2.8), 5));
   float v = fbm(p + uWarp * 3.5 * s, 6);
@@ -96,6 +98,7 @@ void main(){
     'Ocean': ['#001219', '#005f73', '#0a9396', '#94d2bd', '#e9d8a6'],
   };
   A.register({
+    animated: true,
     id: 'marble', name: 'Liquid Marble', category: 'Abstract', blurb: 'Swirling stone and paint',
     fx: { grain: 0.1, vignette: 0.15 },
     params: [
@@ -123,7 +126,7 @@ float H(vec2 p){
 void main(){
   vec2 fc = gl_FragCoord.xy + uOff;
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
-  vec2 p = uv * uScale + uSeed.xy * 30.;
+  vec2 p = uv * uScale + uSeed.xy * 30. + vec2(0.015, 0.006) * uTime;
   float h = H(p);
   float lv = h * uLevels;
   float fw = max(fwidth(lv), 1e-5);
@@ -162,6 +165,7 @@ void main(){
     'Sunset': { mode: 0, bg: '#fff', ink: '#2b1636', low: '#3a2d6b', mid: '#d9576b', high: '#ffd29a' },
   };
   A.register({
+    animated: true,
     id: 'topo', name: 'Topography', category: 'Abstract', blurb: 'Contour lines of imaginary lands',
     fx: { grain: 0.12, vignette: 0.1 },
     params: [
@@ -230,7 +234,7 @@ void main(){
   } else {
     // perspective grid floor
     float z = 0.35 / -y;
-    vec2 g = vec2(uv.x * z, z + 0.) * uGridDen;
+    vec2 g = vec2(uv.x * z, z + uTime * 1.2) * uGridDen;
     vec2 gw = fwidth(g);
     vec2 gl = abs(fract(g - 0.5) - 0.5) / max(gw, 1e-5);
     float line = 1. - min(min(gl.x, gl.y), 1.);
@@ -253,6 +257,7 @@ void main(){
     'Ice': { top: '#020b1f', hor: '#3a6bff', sunT: '#ffffff', sunB: '#7ad7ff', grid: '#8fd3ff', mount: '#0b1d47', floor: '#020814' },
   };
   A.register({
+    animated: true,
     id: 'synthwave', name: 'Synthwave', category: 'Abstract', blurb: 'Retro sun over a neon grid',
     fx: { grain: 0.2, vignette: 0.3 },
     params: [
@@ -278,7 +283,7 @@ uniform vec3 uC0, uC1, uC2, uC3, uLight;
 uniform float uFreq, uFolds, uSheen, uAngle;
 // smooth folded height field: a few long waves, gently warped
 float hgt(vec2 p){
-  float w = p.y + 0.35 * uFolds * sin(p.x * 0.8 + uSeed.x * 6.) + 0.25 * uFolds * sin(p.x * 1.7 + p.y * 0.5 + uSeed.y * 6.);
+  float w = p.y + 0.35 * uFolds * sin(p.x * 0.8 + uSeed.x * 6. + uTime * 0.5) + 0.25 * uFolds * sin(p.x * 1.7 + p.y * 0.5 + uSeed.y * 6. - uTime * 0.35);
   float h = sin(w * uFreq * 1.6) * 0.5;
   h += sin(w * uFreq * 0.9 + p.x * 0.6 + uSeed.z * 6.) * 0.35;
   h += sin(p.x * 0.5 - p.y * 0.3 + uSeed.w * 6.) * 0.25 * uFolds;
@@ -322,6 +327,7 @@ void main(){
     'Candy': ['#ff99c8', '#fcf6bd', '#a9def9', '#e4c1f9'],
   };
   A.register({
+    animated: true,
     id: 'silk', name: 'Silk', category: 'Abstract', blurb: 'Flowing folds of shimmering fabric',
     fx: { grain: 0.08, vignette: 0.2 },
     params: [
@@ -359,7 +365,7 @@ void main(){
     for (int i = 0; i < 600; i++){
       if (float(i) >= uIter) break;
       dz = 2. * vec2(z.x * dz.x - z.y * dz.y, z.x * dz.y + z.y * dz.x);
-      z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + uC;
+      z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + uC + 0.004 * vec2(sin(uTime * 0.21), cos(uTime * 0.17) - 1.);
       m2 = dot(z, z);
       trap = min(trap, abs(z.y) + 0.5 * abs(z.x - 0.3));
       if (m2 > 1e4) break;
@@ -391,6 +397,7 @@ void main(){
     'Gold': [[0.6, 0.45, 0.25], [0.4, 0.35, 0.25], [1, 1, 1], [0, 0.05, 0.12], '#080604'],
   };
   A.register({
+    animated: true,
     id: 'fractal', name: 'Fractal Bloom', category: 'Abstract', blurb: 'Infinite mathematical filigree',
     fx: { grain: 0.06, vignette: 0.3 },
     params: [

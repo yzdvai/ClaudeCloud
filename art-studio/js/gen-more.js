@@ -246,7 +246,7 @@ void main(){
     float sector = floor((a / TAU + 0.5) * N);
     vec3 h = hash32(vec2(sector, fl * 17. + uSeed.x * 40.));
     if (h.x > uDensity) continue;
-    float start = 0.05 + h.y * 0.9;
+    float start = 0.05 + fract(h.y + uTime * uSpeed * (0.15 + 0.3 * h.z)) * 0.9;
     float len = (0.05 + 0.6 * h.z) * uSpeed;
     float inStreak = smoothstep(start, start + 0.02, r) * smoothstep(start + len, start + len * 0.6, r);
     float across = abs(fract((a / TAU + 0.5) * N) - 0.5) * 2.;
@@ -260,6 +260,7 @@ void main(){
 }`;
   const WARPS = { 'Blue': ['#7ab8ff', '#ffffff', '#dbe9ff'], 'Violet': ['#b18aff', '#ff8ad8', '#f2e0ff'], 'Gold': ['#ffd27a', '#ffffff', '#fff1d0'], 'Emerald': ['#5affb0', '#c8fff0', '#e0fff4'], 'Red giant': ['#ff6a4a', '#ffd0a0', '#ffe6d6'] };
   A.register({
+    animated: true,
     id: 'warp', name: 'Hyperspace', category: 'Space', blurb: 'Stars stretched into light at warp speed',
     fx: { grain: 0.08, vignette: 0.45, glow: 0.4 },
     params: [

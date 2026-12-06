@@ -84,6 +84,8 @@ main{display:grid;grid-template-rows:minmax(0,1fr) auto auto;background:var(--st
 .btn.icon{padding:0;width:46px}
 .btn[aria-pressed=true] svg{fill:var(--accent);stroke:var(--accent)}
 .btn:disabled{opacity:.45;cursor:default}
+#btnLive .pause{display:none}#btnLive[aria-pressed=true] .pause{display:block}#btnLive[aria-pressed=true] .play{display:none}#btnLive[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+.livebadge{position:absolute;right:12px;top:12px;background:rgba(239,79,53,.9);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;display:none}.live .livebadge{display:block}
 .kbd{font-size:11px;color:inherit;opacity:.6;border:1px solid currentColor;border-radius:5px;padding:0 4px;line-height:16px}
 
 .history{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin;min-height:66px}
@@ -190,6 +192,7 @@ dialog.opts{width:min(1100px,96vw)}
         <div class="bar" id="bar"></div>
         <div class="note" id="note">Painting…</div>
         <div class="err" id="err"></div>
+        <div class="livebadge">LIVE</div>
       </div>
     </div>
     <div class="actions">
@@ -197,6 +200,7 @@ dialog.opts{width:min(1100px,96vw)}
       <button class="btn primary" id="btnNew" title="New variation (Space)"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>New variation</button>
       <button class="btn icon" id="btnOptions" title="Show me 8 options to pick from (O)" aria-label="Show options"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
       <button class="btn" id="btnSurprise" title="Surprise me: random style and settings (S)" aria-label="Surprise me"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="t">Surprise me</span></button>
+      <button class="btn icon" id="btnLive" title="Live: watch it move (L)" aria-label="Play live animation" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" class="play"/><path d="M8 5v14M16 5v14" class="pause"/></svg></button>
       <button class="btn icon" id="btnFav" title="Save to favorites (F)" aria-label="Save to favorites" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Download</span></button>
       <button class="btn icon" id="btnNext" title="Next (→)" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -252,6 +256,7 @@ dialog.opts{width:min(1100px,96vw)}
     <kbd>← →</kbd><span>Step through your recent creations</span>
     <kbd>G</kbd><span>Open favorites</span>
     <kbd>V</kbd><span>View the preview full screen</span>
+    <kbd>L</kbd><span>Live: watch animated styles move (then choose Video to download a clip)</span>
   </div>
   <h4>Set it as your wallpaper</h4>
   <ul class="how">
@@ -268,7 +273,7 @@ dialog.opts{width:min(1100px,96vw)}
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
 <dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
-<dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"></div></dialog>
+<dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"><video id="viewVid" controls loop playsinline muted hidden style="max-width:100%;display:block;margin:auto;border-radius:6px"></video></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -478,6 +483,7 @@ precision highp float;
 uniform vec2 uRes;      // full image size in pixels
 uniform vec2 uOff;      // tile offset in pixels (GL coords)
 uniform vec4 uSeed;     // random values 0..1
+uniform float uTime;    // seconds, for live animation (0 for still pictures)
 out vec4 fragColor;
 #define PI 3.14159265359
 #define TAU 6.28318530718
@@ -796,7 +802,8 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     const t = {
       w, h, u: Math.min(w, h), U: Math.max(w, h), aspect: w / h,
       rng, noise: A.makeNoise(rng.fork('noise').random), params, seed, job, ctx,
-      shade: (frag, uniforms, o = {}) => A.shade(ctx, frag, Object.assign({ uSeed: [rng.random(), rng.random(), rng.random(), rng.random()] }, uniforms), Object.assign({}, job, o, { progress: (f) => job.progress(o.from !== undefined ? o.from + (o.to - o.from) * f : f) })),
+      time: opts.time || 0,
+      shade: (frag, uniforms, o = {}) => A.shade(ctx, frag, Object.assign({ uSeed: [rng.random(), rng.random(), rng.random(), rng.random()], uTime: opts.time || 0 }, uniforms), Object.assign({}, job, o, { progress: (f) => job.progress(o.from !== undefined ? o.from + (o.to - o.from) * f : f) })),
       seedVec: () => [rng.random(), rng.random(), rng.random(), rng.random()],
     };
     ctx.save();
@@ -912,7 +919,7 @@ void main(){
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
   float ca = cos(uAngle), sa = sin(uAngle);
   vec2 p = mat2(ca, sa, -sa, ca) * uv * uScale + uSeed.xy * 40.;
-  vec2 q = vec2(fbm(p, 5), fbm(p + vec2(5.2, 1.3), 5));
+  vec2 q = vec2(fbm(p + vec2(0.035, 0.02) * uTime, 5), fbm(p + vec2(5.2, 1.3) - vec2(0.02, 0.03) * uTime, 5));
   vec2 r = vec2(fbm(p + 2.2 * q + vec2(1.7, 9.2), 6), fbm(p + 2.2 * q + vec2(8.3, 2.8), 6));
   float fv = fbm(p + 2.4 * r, 7);
   float thr = -0.28 + (1. - uDensity) * 0.4;
@@ -947,6 +954,7 @@ void main(){
   fragColor = vec4(col + dither(fc), 1.);
 }`;
   A.register({
+    animated: true,
     id: 'nebula', name: 'Nebula', category: 'Space', blurb: 'Glowing clouds of cosmic gas and dust',
     params: [
       P.select('colors', 'Colors', nebOpts, 'auto'),
@@ -978,6 +986,8 @@ uniform vec2 uCenter;
 uniform vec3 uArmCol, uCoreCol, uKnotCol, uDustCol;
 vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arms, float pitch, float bulgeAmt, float dustAmt, float knotsAmt, out float dens){
   vec2 d = (uv - center) / size;
+  float rr0 = length(d);
+  rot += uTime * 0.12 / (0.25 + rr0);
   float c = cos(rot), s = sin(rot);
   d = mat2(c, s, -s, c) * d;
   d.y /= max(cos(tilt), 0.12);
@@ -1040,6 +1050,7 @@ void main(){
     'Teal': { arm: '#6ff0e0', core: '#fff1d6', knot: '#ff7a59', dust: '#0f3030' },
   };
   A.register({
+    animated: true,
     id: 'galaxy', name: 'Spiral Galaxy', category: 'Space', blurb: 'A swirling island of a billion suns',
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(GALAXY_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
@@ -1387,7 +1398,7 @@ void main(){
       vec3 c = mix(p, pn, tt);
       float rr = length(c.xz);
       if (rr > uInner && rr < uOuter) {
-        float ang = atan(c.z, c.x);
+        float ang = atan(c.z, c.x) - uTime * 1.6 * pow(uInner / rr, 1.5);
         float lr = log(rr);
         float swirl = fbm(vec2(lr * 7., ang * 2. + lr * 5.) + uSeed.xy * 9., 6);
         float streak = 0.5 + 0.5 * fbm(vec2(lr * 30., ang * 4. + lr * 12.) + 3.3, 4);
@@ -1421,6 +1432,7 @@ void main(){
     'Crimson': ['#ffe6d6', '#c4122f'],
   };
   A.register({
+    animated: true,
     id: 'blackhole', name: 'Black Hole', category: 'Space', blurb: 'Light bending around an event horizon',
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BH_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
@@ -2203,14 +2215,14 @@ vec3 auroraAt(vec2 uv){
   for (int c = 0; c < 4; c++){
     if (float(c) >= uCurtains) break;
     float fc = float(c);
-    float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3;
+    float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3 + uTime * (0.03 + 0.015 * fc);
     float y0 = uHorizon + 0.12 + 0.1 * fc + 0.28 * fbm(vec2(sx * 0.9, fc * 3.1 + uSeed.y * 10.), 5) + 0.07 * sin(sx * 2.1 + fc * 2.);
     float dy = uv.y - y0;
     if (dy < -0.02) continue;
     float edge = smoothstep(-0.02, 0.012, dy);
     float hgt = uHeight * (0.22 + 0.12 * fbm(vec2(sx * 1.7, fc), 3));
     float fade = exp(-max(dy, 0.) / hgt);
-    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9.), 4));
+    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9. + uTime * 0.25), 4));
     float fine = 0.7 + 0.3 * gnoise(vec2(sx * 90., dy * 2.));
     float bright = 0.15 + 1.4 * smoothstep(-0.25, 0.35, fbm(vec2(sx * 1.4 + 3., fc * 1.7), 4));
     vec3 col = mix(uA1, uA2, smoothstep(0.0, hgt * 1.4, dy));
@@ -2251,6 +2263,7 @@ void main(){
     'Crimson': ['#ff3d5e', '#ff9a5e', '#8a3cff'],
   };
   A.register({
+    animated: true,
     id: 'aurora', name: 'Northern Lights', category: 'Nature', blurb: 'Aurora curtains over a frozen lake',
     fx: { grain: 0.15, vignette: 0.25 },
     params: [
@@ -2325,7 +2338,7 @@ vec3 sky(vec3 rd){
   c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
   c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
   if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
-  vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20.;
+  vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20. + vec2(0.04, 0.01) * uTime;
   float cl = fbm(cuv + vec2(fbm(cuv * 0.7 + 3., 3)) * 0.9, 7);
   float cov = smoothstep(0.52 - uClouds * 0.42, 0.78 - uClouds * 0.32, cl + 0.25);
   float lit = smoothstep(-0.2, 0.35, fbm(cuv + uSun.xz * 0.35, 5) - cl * 0.6);
@@ -2347,7 +2360,7 @@ void main(){
     vec3 pos = ro + rd * t;
     float e = 0.05 + t * 0.0025;
     float amp = uWaves * exp(-t * 0.004);
-    vec2 pp = pos.xz;
+    vec2 pp = pos.xz + vec2(-0.6, -1.4) * uTime;
     float hx = waveH(pp + vec2(e, 0.)) - waveH(pp - vec2(e, 0.));
     float hz = waveH(pp + vec2(0., e)) - waveH(pp - vec2(0., e));
     vec3 n = normalize(vec3(-hx * amp, 2. * e, -hz * amp));
@@ -2379,6 +2392,7 @@ void main(){
     'Storm': { el: 0.18, sun: '#ffe2b0', top: '#2a333d', hor: '#8a949c', sea: '#16262e', lit: '#d8d0c0', dark: '#3a4450', exp: 1.05, clouds: 0.9 },
   };
   A.register({
+    animated: true,
     id: 'ocean', name: 'Ocean Horizon', category: 'Nature', blurb: 'Sun, sea and glowing clouds',
     fx: { grain: 0.12, vignette: 0.2 },
     params: [
@@ -3091,7 +3105,8 @@ uniform float uR, uWarp, uCount;
 void main(){
   vec2 fc = gl_FragCoord.xy + uOff;
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
-  vec2 p = uv + uWarp * 0.18 * vec2(fbm(uv * 1.4 + uSeed.xy * 10., 4), fbm(uv * 1.4 + uSeed.zw * 10. + 5., 4));
+  vec2 p = uv + uWarp * 0.18 * vec2(fbm(uv * 1.4 + uSeed.xy * 10. + uTime * 0.05, 4), fbm(uv * 1.4 + uSeed.zw * 10. + 5. - uTime * 0.04, 4));
+  p += 0.06 * vec2(sin(uTime * 0.31), cos(uTime * 0.23));
   vec3 acc = uBg * 0.25; float tw = 0.25;
   #define BLOB(P, Cc, I) if (float(I) < uCount) { float d = length(p - P); float w = exp(-d * d / (uR * uR)); acc += Cc * w; tw += w; }
   BLOB(uP0, uC0, 0) BLOB(uP1, uC1, 1) BLOB(uP2, uC2, 2) BLOB(uP3, uC3, 3) BLOB(uP4, uC4, 4)
@@ -3110,6 +3125,7 @@ void main(){
     'Ocean': ['#03045e', '#0077b6', '#00b4d8', '#90e0ef', '#caf0f8', '#023e8a'],
   };
   A.register({
+    animated: true,
     id: 'aura', name: 'Aura Gradient', category: 'Abstract', blurb: 'Soft glowing color clouds',
     fx: { grain: 0.35, vignette: 0 },
     params: [
@@ -3145,7 +3161,7 @@ void main(){
   float r = length(uv);
   float a = uSpin * exp(-r * 1.5);
   uv = mat2(cos(a), sin(a), -sin(a), cos(a)) * uv;
-  vec2 p = uv * uScale + uSeed.xy * 20.;
+  vec2 p = uv * uScale + uSeed.xy * 20. + vec2(0.02, 0.012) * uTime;
   vec2 q = vec2(fbm(p, 4), fbm(p + vec2(5.2, 1.3), 4));
   vec2 s = vec2(fbm(p + uWarp * 3.5 * q + vec2(1.7, 9.2), 5), fbm(p + uWarp * 3.5 * q + vec2(8.3, 2.8), 5));
   float v = fbm(p + uWarp * 3.5 * s, 6);
@@ -3173,6 +3189,7 @@ void main(){
     'Ocean': ['#001219', '#005f73', '#0a9396', '#94d2bd', '#e9d8a6'],
   };
   A.register({
+    animated: true,
     id: 'marble', name: 'Liquid Marble', category: 'Abstract', blurb: 'Swirling stone and paint',
     fx: { grain: 0.1, vignette: 0.15 },
     params: [
@@ -3200,7 +3217,7 @@ float H(vec2 p){
 void main(){
   vec2 fc = gl_FragCoord.xy + uOff;
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
-  vec2 p = uv * uScale + uSeed.xy * 30.;
+  vec2 p = uv * uScale + uSeed.xy * 30. + vec2(0.015, 0.006) * uTime;
   float h = H(p);
   float lv = h * uLevels;
   float fw = max(fwidth(lv), 1e-5);
@@ -3239,6 +3256,7 @@ void main(){
     'Sunset': { mode: 0, bg: '#fff', ink: '#2b1636', low: '#3a2d6b', mid: '#d9576b', high: '#ffd29a' },
   };
   A.register({
+    animated: true,
     id: 'topo', name: 'Topography', category: 'Abstract', blurb: 'Contour lines of imaginary lands',
     fx: { grain: 0.12, vignette: 0.1 },
     params: [
@@ -3307,7 +3325,7 @@ void main(){
   } else {
     // perspective grid floor
     float z = 0.35 / -y;
-    vec2 g = vec2(uv.x * z, z + 0.) * uGridDen;
+    vec2 g = vec2(uv.x * z, z + uTime * 1.2) * uGridDen;
     vec2 gw = fwidth(g);
     vec2 gl = abs(fract(g - 0.5) - 0.5) / max(gw, 1e-5);
     float line = 1. - min(min(gl.x, gl.y), 1.);
@@ -3330,6 +3348,7 @@ void main(){
     'Ice': { top: '#020b1f', hor: '#3a6bff', sunT: '#ffffff', sunB: '#7ad7ff', grid: '#8fd3ff', mount: '#0b1d47', floor: '#020814' },
   };
   A.register({
+    animated: true,
     id: 'synthwave', name: 'Synthwave', category: 'Abstract', blurb: 'Retro sun over a neon grid',
     fx: { grain: 0.2, vignette: 0.3 },
     params: [
@@ -3355,7 +3374,7 @@ uniform vec3 uC0, uC1, uC2, uC3, uLight;
 uniform float uFreq, uFolds, uSheen, uAngle;
 // smooth folded height field: a few long waves, gently warped
 float hgt(vec2 p){
-  float w = p.y + 0.35 * uFolds * sin(p.x * 0.8 + uSeed.x * 6.) + 0.25 * uFolds * sin(p.x * 1.7 + p.y * 0.5 + uSeed.y * 6.);
+  float w = p.y + 0.35 * uFolds * sin(p.x * 0.8 + uSeed.x * 6. + uTime * 0.5) + 0.25 * uFolds * sin(p.x * 1.7 + p.y * 0.5 + uSeed.y * 6. - uTime * 0.35);
   float h = sin(w * uFreq * 1.6) * 0.5;
   h += sin(w * uFreq * 0.9 + p.x * 0.6 + uSeed.z * 6.) * 0.35;
   h += sin(p.x * 0.5 - p.y * 0.3 + uSeed.w * 6.) * 0.25 * uFolds;
@@ -3399,6 +3418,7 @@ void main(){
     'Candy': ['#ff99c8', '#fcf6bd', '#a9def9', '#e4c1f9'],
   };
   A.register({
+    animated: true,
     id: 'silk', name: 'Silk', category: 'Abstract', blurb: 'Flowing folds of shimmering fabric',
     fx: { grain: 0.08, vignette: 0.2 },
     params: [
@@ -3436,7 +3456,7 @@ void main(){
     for (int i = 0; i < 600; i++){
       if (float(i) >= uIter) break;
       dz = 2. * vec2(z.x * dz.x - z.y * dz.y, z.x * dz.y + z.y * dz.x);
-      z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + uC;
+      z = vec2(z.x * z.x - z.y * z.y, 2. * z.x * z.y) + uC + 0.004 * vec2(sin(uTime * 0.21), cos(uTime * 0.17) - 1.);
       m2 = dot(z, z);
       trap = min(trap, abs(z.y) + 0.5 * abs(z.x - 0.3));
       if (m2 > 1e4) break;
@@ -3468,6 +3488,7 @@ void main(){
     'Gold': [[0.6, 0.45, 0.25], [0.4, 0.35, 0.25], [1, 1, 1], [0, 0.05, 0.12], '#080604'],
   };
   A.register({
+    animated: true,
     id: 'fractal', name: 'Fractal Bloom', category: 'Abstract', blurb: 'Infinite mathematical filigree',
     fx: { grain: 0.06, vignette: 0.3 },
     params: [
@@ -4159,7 +4180,7 @@ void main(){
   col += mix(uShallow, vec3(1.), 0.4) * exp(-pow(uv.x - lx, 2.) * 3.) * smoothstep(0.3, 1., y01) * 0.35;
   // light shafts slanting down from the surface
   float slant = uLight.x * 0.4;
-  float xr = uv.x + (1. - y01) * slant;
+  float xr = uv.x + (1. - y01) * slant + 0.02 * sin(uTime * 0.5 + uv.y * 2.);
   float rays = 0.;
   rays += pow(max(0., fbm(vec2(xr * 6., 0.3) + uSeed.xy * 3., 4) + 0.1), 2.5) * 2.2;
   rays += pow(max(0., fbm(vec2(xr * 17., 2.1) + uSeed.yx * 3., 3) + 0.05), 3.) * 1.4;
@@ -4173,14 +4194,14 @@ void main(){
     vec2 gp = vec2(uv.x * z, z) * 1.4;
     float dune = fbm(gp * 0.4 + uSeed.zw * 4., 4);
     vec3 sand = uSand * (0.75 + 0.35 * dune);
-    float cs = caustic(gp * 0.9) * uCaustics;
+    float cs = caustic(gp * 0.9 + vec2(0.12, 0.07) * uTime) * uCaustics;
     sand += vec3(0.9, 1., 1.) * cs * 0.55;
     float fogz = 1. - exp(-z * 0.32 * (0.6 + uDepth));
     vec3 floorCol = mix(sand * mix(uShallow, vec3(1.), 0.35), col, fogz);
     col = mix(col, floorCol, smoothstep(0., 0.01, yy));
   }
   // drifting particles
-  vec3 m = starField(uv * 0.8 + uSeed.zw * 3., uMotes * 0.6, 0.6, uSeed.x);
+  vec3 m = starField(uv * 0.8 + uSeed.zw * 3. + vec2(0.004, 0.01) * uTime, uMotes * 0.6, 0.6, uSeed.x);
   col += m * mix(uShallow, vec3(1.), 0.5) * 0.6;
   // depth darkening toward the bottom corners
   col *= 0.75 + 0.25 * smoothstep(-0.1, 0.8, y01);
@@ -4195,6 +4216,7 @@ void main(){
     'Twilight': { deep: '#06051a', shallow: '#3a4aa8', sand: '#8a86a0' },
   };
   A.register({
+    animated: true,
     id: 'underwater', name: 'Underwater', category: 'Nature', blurb: 'Sun rays dancing through the sea',
     fx: { grain: 0.12, vignette: 0.35, glow: 0.25 },
     params: [
@@ -4491,7 +4513,7 @@ void main(){
     float sector = floor((a / TAU + 0.5) * N);
     vec3 h = hash32(vec2(sector, fl * 17. + uSeed.x * 40.));
     if (h.x > uDensity) continue;
-    float start = 0.05 + h.y * 0.9;
+    float start = 0.05 + fract(h.y + uTime * uSpeed * (0.15 + 0.3 * h.z)) * 0.9;
     float len = (0.05 + 0.6 * h.z) * uSpeed;
     float inStreak = smoothstep(start, start + 0.02, r) * smoothstep(start + len, start + len * 0.6, r);
     float across = abs(fract((a / TAU + 0.5) * N) - 0.5) * 2.;
@@ -4505,6 +4527,7 @@ void main(){
 }`;
   const WARPS = { 'Blue': ['#7ab8ff', '#ffffff', '#dbe9ff'], 'Violet': ['#b18aff', '#ff8ad8', '#f2e0ff'], 'Gold': ['#ffd27a', '#ffffff', '#fff1d0'], 'Emerald': ['#5affb0', '#c8fff0', '#e0fff4'], 'Red giant': ['#ff6a4a', '#ffd0a0', '#ffe6d6'] };
   A.register({
+    animated: true,
     id: 'warp', name: 'Hyperspace', category: 'Space', blurb: 'Stars stretched into light at warp speed',
     fx: { grain: 0.08, vignette: 0.45, glow: 0.4 },
     params: [
@@ -5018,7 +5041,8 @@ void main(){
     { id: '4k', label: '4K', long: 3840 },
     { id: '8k', label: '8K', long: 7680 },
   ];
-  const FILETYPES = [{ id: 'png', label: 'PNG' }, { id: 'jpg', label: 'JPG' }];
+  const FILETYPES = [{ id: 'png', label: 'PNG' }, { id: 'jpg', label: 'JPG' }, { id: 'video', label: 'Video' }];
+  const VIDEO_SECONDS = 8, VIDEO_MAX = 1920;
   const store = {
     get(k, d) { try { const v = localStorage.getItem('aether.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('aether.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -5148,9 +5172,12 @@ void main(){
   function buildSizeControls() {
     $('formats').innerHTML = FORMATS.map((f) => `<button class="chip" data-v="${f.id}" aria-pressed="${f.id === S.format}">${f.label}</button>`).join('');
     $('qualities').innerHTML = QUALITIES.map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.quality}">${q.label}</button>`).join('');
-    $('filetypes').innerHTML = FILETYPES.map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.filetype}">${q.label}</button>`).join('');
-    const [w, h] = exportDims();
-    $('dims').textContent = `Download size: ${w.toLocaleString()} × ${h.toLocaleString()} px` + (S.filetype === 'png' ? ' · PNG (best quality)' : ' · JPG (smaller file)');
+    const canVideo = !!(S.gen && S.gen.animated && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream);
+    if (S.filetype === 'video' && !canVideo) S.filetype = 'png';
+    $('filetypes').innerHTML = FILETYPES.filter((q) => q.id !== 'video' || canVideo).map((q) => `<button class="chip" data-v="${q.id}" aria-pressed="${q.id === S.filetype}">${q.label}</button>`).join('');
+    let [w, h] = exportDims();
+    if (S.filetype === 'video') { const k = Math.min(1, VIDEO_MAX / Math.max(w, h)); w = Math.round(w * k / 2) * 2; h = Math.round(h * k / 2) * 2; }
+    $('dims').textContent = `Download size: ${w.toLocaleString()} × ${h.toLocaleString()} px` + (S.filetype === 'png' ? ' · PNG (best quality)' : S.filetype === 'jpg' ? ' · JPG (smaller file)' : ` · ${VIDEO_SECONDS}-second video`);
   }
   function bindSizeControls() {
     $('formats').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.format = b.dataset.v; store.set('format', S.format); buildSizeControls(); layoutFrame(); scheduleRender(0, true); };
@@ -5192,6 +5219,7 @@ void main(){
   }
   function scheduleRender(delay = 0, record = false) {
     clearTimeout(renderTimer);
+    if (liveOn) { updateHash(); return; }
     renderTimer = setTimeout(() => renderPreview(record), delay);
   }
   function setProgress(fr) { $('bar').style.width = Math.round(fr * 100) + '%'; }
@@ -5234,6 +5262,45 @@ void main(){
     } finally {
       if (my === token) { $('frame').classList.remove('busy'); busy = false; setProgress(1); }
     }
+  }
+
+  /* ---------- live animation ---------- */
+  let liveOn = false, liveT0 = 0, liveBusy = false, liveCanvas = null;
+  function syncLiveButton() {
+    const can = !!(S.gen && S.gen.animated && GL_OK);
+    $('btnLive').hidden = !can;
+    if (!can && liveOn) setLive(false);
+    $('btnLive').setAttribute('aria-pressed', String(liveOn));
+    $('frame').classList.toggle('live', liveOn);
+  }
+  function setLive(on) {
+    liveOn = on;
+    syncLiveButton();
+    if (on) { liveT0 = performance.now(); requestAnimationFrame(liveFrame); }
+    else scheduleRender(0);
+  }
+  async function liveFrame() {
+    if (!liveOn) return;
+    if (!liveBusy && !busy && !document.hidden) {
+      liveBusy = true;
+      try {
+        const [cw, ch] = layoutFrame();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        // render a little smaller than the screen to keep it smooth, then scale up
+        const k = Math.min(1, 900 / Math.max(cw * dpr, ch * dpr));
+        const lw = Math.max(64, Math.round(cw * dpr * k)), lh = Math.max(64, Math.round(ch * dpr * k));
+        liveCanvas = liveCanvas || document.createElement('canvas');
+        const fx = Object.assign({}, S.fx, { effect: 'none' });
+        const out = await A.render({ gen: S.gen, seed: S.seed, params: S.params, fx, w: lw, h: lh, canvas: liveCanvas, time: (performance.now() - liveT0) / 1000 });
+        if (out && liveOn) {
+          const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
+          if (view.width !== pw || view.height !== ph) { view.width = pw; view.height = ph; }
+          const c = view.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(out, 0, 0, pw, ph);
+        }
+      } catch (e) { console.warn(e); setLive(false); }
+      liveBusy = false;
+    }
+    if (liveOn) requestAnimationFrame(liveFrame);
   }
 
   /* ---------- history ---------- */
@@ -5316,7 +5383,7 @@ void main(){
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
     if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0 });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
-    markCards(); buildControls(); syncFx();
+    markCards(); buildControls(); syncFx(); syncLiveButton(); buildSizeControls();
     $('seed').value = S.seed;
     scheduleRender(0, true);
   }
@@ -5390,7 +5457,50 @@ void main(){
   let exportCancel = false;
   // iPhone and iPad browsers cannot make canvases much larger than ~16.7 million pixels
   const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  async function recordVideo() {
+    let [w, h] = exportDims();
+    const k = Math.min(1, VIDEO_MAX / Math.max(w, h)); w = Math.round(w * k / 2) * 2; h = Math.round(h * k / 2) * 2;
+    const types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mime = types.find((t) => MediaRecorder.isTypeSupported(t));
+    if (!mime) { toast('This browser cannot record video.'); return; }
+    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+    const dlg = $('dlgExport');
+    exportCancel = false;
+    $('expTitle').textContent = `Recording a ${VIDEO_SECONDS}-second video…`;
+    $('expMsg').textContent = `${w} × ${h}. Keep this tab in front while it records.`;
+    $('expBar').style.width = '0%';
+    dlg.showModal();
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const stream = cv.captureStream(0);
+    const track = stream.getVideoTracks()[0];
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.round(w * h * 30 * 0.12) });
+    const chunks = [];
+    rec.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+    const stopped = new Promise((r) => (rec.onstop = r));
+    rec.start(250);
+    const fx = Object.assign({}, S.fx, { effect: 'none' });
+    const t0 = performance.now();
+    try {
+      for (;;) {
+        const el = (performance.now() - t0) / 1000;
+        if (el >= VIDEO_SECONDS || exportCancel) break;
+        await A.render({ gen: S.gen, seed: S.seed, params: S.params, fx, w, h, canvas: cv, time: el });
+        if (track.requestFrame) track.requestFrame();
+        $('expBar').style.width = Math.round((el / VIDEO_SECONDS) * 100) + '%';
+        const spent = performance.now() - t0 - el * 1000;
+        await new Promise((r) => setTimeout(r, Math.max(0, 33 - spent)));
+      }
+    } finally {
+      rec.stop();
+      await stopped;
+      dlg.close();
+    }
+    if (exportCancel) return;
+    const blob = new Blob(chunks, { type: mime.split(';')[0] });
+    await saveBlob(blob, `aether-${S.gen.id}-${S.seed}-${w}x${h}.${ext}`);
+  }
   async function download() {
+    if (S.filetype === 'video') { if (liveOn) setLive(false); return recordVideo(); }
     let [w, h] = exportDims();
     const LIMIT = IOS ? 16.7e6 : 140e6;
     if (w * h > LIMIT) {
@@ -5442,7 +5552,9 @@ void main(){
   }
   function showImage(blob) {
     const url = URL.createObjectURL(blob);
-    $('viewImg').src = url;
+    const isVid = /^video\//.test(blob.type);
+    $('viewImg').hidden = isVid; $('viewVid').hidden = !isVid;
+    if (isVid) { $('viewVid').src = url; $('viewVid').play().catch(() => {}); } else $('viewImg').src = url;
     $('dlgView').showModal();
   }
   $('expCancel').onclick = () => { exportCancel = true; $('dlgExport').close(); };
@@ -5464,6 +5576,7 @@ void main(){
   $('btnSurprise').onclick = surprise;
   $('btnOptions').onclick = showOptions;
   $('btnColors').onclick = shuffleColors;
+  $('btnLive').onclick = () => setLive(!liveOn);
   $('btnDownload').onclick = download;
   $('btnFav').onclick = toggleFav;
   $('btnBack').onclick = () => goHistory(-1);
@@ -5488,6 +5601,7 @@ void main(){
     else if (k === 's' || k === 'r') surprise();
     else if (k === 'o') showOptions();
     else if (k === 'c') shuffleColors();
+    else if (k === 'l' && S.gen.animated) setLive(!liveOn);
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();

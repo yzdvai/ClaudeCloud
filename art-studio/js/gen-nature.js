@@ -424,14 +424,14 @@ vec3 auroraAt(vec2 uv){
   for (int c = 0; c < 4; c++){
     if (float(c) >= uCurtains) break;
     float fc = float(c);
-    float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3;
+    float sx = uv.x * (0.7 + 0.25 * fc) + uSeed.x * 20. + fc * 7.3 + uTime * (0.03 + 0.015 * fc);
     float y0 = uHorizon + 0.12 + 0.1 * fc + 0.28 * fbm(vec2(sx * 0.9, fc * 3.1 + uSeed.y * 10.), 5) + 0.07 * sin(sx * 2.1 + fc * 2.);
     float dy = uv.y - y0;
     if (dy < -0.02) continue;
     float edge = smoothstep(-0.02, 0.012, dy);
     float hgt = uHeight * (0.22 + 0.12 * fbm(vec2(sx * 1.7, fc), 3));
     float fade = exp(-max(dy, 0.) / hgt);
-    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9.), 4));
+    float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9. + uTime * 0.25), 4));
     float fine = 0.7 + 0.3 * gnoise(vec2(sx * 90., dy * 2.));
     float bright = 0.15 + 1.4 * smoothstep(-0.25, 0.35, fbm(vec2(sx * 1.4 + 3., fc * 1.7), 4));
     vec3 col = mix(uA1, uA2, smoothstep(0.0, hgt * 1.4, dy));
@@ -472,6 +472,7 @@ void main(){
     'Crimson': ['#ff3d5e', '#ff9a5e', '#8a3cff'],
   };
   A.register({
+    animated: true,
     id: 'aurora', name: 'Northern Lights', category: 'Nature', blurb: 'Aurora curtains over a frozen lake',
     fx: { grain: 0.15, vignette: 0.25 },
     params: [
@@ -546,7 +547,7 @@ vec3 sky(vec3 rd){
   c += uSunCol * (pow(s, 40.) * 0.55 + pow(s, 8.) * 0.16) * (1. - y) + uSunCol * pow(s, 300.) * 0.8;
   c += uSunCol * smoothstep(1. - 0.00012 * uSunSize, 1. - 0.00006 * uSunSize, s) * 8.;
   if (uNight > 0.5) c += starField(rd.xy / (rd.z + 1.2) * 1.4 + uSeed.xy, 1.2, 1., uSeed.z) * smoothstep(0.02, 0.2, rd.y);
-  vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20.;
+  vec2 cuv = rd.xz / (rd.y + 0.05) * 0.9 + uSeed.zw * 20. + vec2(0.04, 0.01) * uTime;
   float cl = fbm(cuv + vec2(fbm(cuv * 0.7 + 3., 3)) * 0.9, 7);
   float cov = smoothstep(0.52 - uClouds * 0.42, 0.78 - uClouds * 0.32, cl + 0.25);
   float lit = smoothstep(-0.2, 0.35, fbm(cuv + uSun.xz * 0.35, 5) - cl * 0.6);
@@ -568,7 +569,7 @@ void main(){
     vec3 pos = ro + rd * t;
     float e = 0.05 + t * 0.0025;
     float amp = uWaves * exp(-t * 0.004);
-    vec2 pp = pos.xz;
+    vec2 pp = pos.xz + vec2(-0.6, -1.4) * uTime;
     float hx = waveH(pp + vec2(e, 0.)) - waveH(pp - vec2(e, 0.));
     float hz = waveH(pp + vec2(0., e)) - waveH(pp - vec2(0., e));
     vec3 n = normalize(vec3(-hx * amp, 2. * e, -hz * amp));
@@ -600,6 +601,7 @@ void main(){
     'Storm': { el: 0.18, sun: '#ffe2b0', top: '#2a333d', hor: '#8a949c', sea: '#16262e', lit: '#d8d0c0', dark: '#3a4450', exp: 1.05, clouds: 0.9 },
   };
   A.register({
+    animated: true,
     id: 'ocean', name: 'Ocean Horizon', category: 'Nature', blurb: 'Sun, sea and glowing clouds',
     fx: { grain: 0.12, vignette: 0.2 },
     params: [

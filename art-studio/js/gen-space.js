@@ -62,7 +62,7 @@ void main(){
   vec2 uv = (fc - 0.5 * uRes) / uRes.y;
   float ca = cos(uAngle), sa = sin(uAngle);
   vec2 p = mat2(ca, sa, -sa, ca) * uv * uScale + uSeed.xy * 40.;
-  vec2 q = vec2(fbm(p, 5), fbm(p + vec2(5.2, 1.3), 5));
+  vec2 q = vec2(fbm(p + vec2(0.035, 0.02) * uTime, 5), fbm(p + vec2(5.2, 1.3) - vec2(0.02, 0.03) * uTime, 5));
   vec2 r = vec2(fbm(p + 2.2 * q + vec2(1.7, 9.2), 6), fbm(p + 2.2 * q + vec2(8.3, 2.8), 6));
   float fv = fbm(p + 2.4 * r, 7);
   float thr = -0.28 + (1. - uDensity) * 0.4;
@@ -97,6 +97,7 @@ void main(){
   fragColor = vec4(col + dither(fc), 1.);
 }`;
   A.register({
+    animated: true,
     id: 'nebula', name: 'Nebula', category: 'Space', blurb: 'Glowing clouds of cosmic gas and dust',
     params: [
       P.select('colors', 'Colors', nebOpts, 'auto'),
@@ -128,6 +129,8 @@ uniform vec2 uCenter;
 uniform vec3 uArmCol, uCoreCol, uKnotCol, uDustCol;
 vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arms, float pitch, float bulgeAmt, float dustAmt, float knotsAmt, out float dens){
   vec2 d = (uv - center) / size;
+  float rr0 = length(d);
+  rot += uTime * 0.12 / (0.25 + rr0);
   float c = cos(rot), s = sin(rot);
   d = mat2(c, s, -s, c) * d;
   d.y /= max(cos(tilt), 0.12);
@@ -190,6 +193,7 @@ void main(){
     'Teal': { arm: '#6ff0e0', core: '#fff1d6', knot: '#ff7a59', dust: '#0f3030' },
   };
   A.register({
+    animated: true,
     id: 'galaxy', name: 'Spiral Galaxy', category: 'Space', blurb: 'A swirling island of a billion suns',
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(GALAXY_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
@@ -537,7 +541,7 @@ void main(){
       vec3 c = mix(p, pn, tt);
       float rr = length(c.xz);
       if (rr > uInner && rr < uOuter) {
-        float ang = atan(c.z, c.x);
+        float ang = atan(c.z, c.x) - uTime * 1.6 * pow(uInner / rr, 1.5);
         float lr = log(rr);
         float swirl = fbm(vec2(lr * 7., ang * 2. + lr * 5.) + uSeed.xy * 9., 6);
         float streak = 0.5 + 0.5 * fbm(vec2(lr * 30., ang * 4. + lr * 12.) + 3.3, 4);
@@ -571,6 +575,7 @@ void main(){
     'Crimson': ['#ffe6d6', '#c4122f'],
   };
   A.register({
+    animated: true,
     id: 'blackhole', name: 'Black Hole', category: 'Space', blurb: 'Light bending around an event horizon',
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BH_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),

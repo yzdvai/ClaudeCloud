@@ -84,6 +84,8 @@ main{display:grid;grid-template-rows:minmax(0,1fr) auto auto;background:var(--st
 .btn.icon{padding:0;width:46px}
 .btn[aria-pressed=true] svg{fill:var(--accent);stroke:var(--accent)}
 .btn:disabled{opacity:.45;cursor:default}
+#btnLive .pause{display:none}#btnLive[aria-pressed=true] .pause{display:block}#btnLive[aria-pressed=true] .play{display:none}#btnLive[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+.livebadge{position:absolute;right:12px;top:12px;background:rgba(239,79,53,.9);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;display:none}.live .livebadge{display:block}
 .kbd{font-size:11px;color:inherit;opacity:.6;border:1px solid currentColor;border-radius:5px;padding:0 4px;line-height:16px}
 
 .history{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 14px;scroll-snap-type:x mandatory;scrollbar-width:thin;min-height:66px}
@@ -190,6 +192,7 @@ dialog.opts{width:min(1100px,96vw)}
         <div class="bar" id="bar"></div>
         <div class="note" id="note">Painting…</div>
         <div class="err" id="err"></div>
+        <div class="livebadge">LIVE</div>
       </div>
     </div>
     <div class="actions">
@@ -197,6 +200,7 @@ dialog.opts{width:min(1100px,96vw)}
       <button class="btn primary" id="btnNew" title="New variation (Space)"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/></svg>New variation</button>
       <button class="btn icon" id="btnOptions" title="Show me 8 options to pick from (O)" aria-label="Show options"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
       <button class="btn" id="btnSurprise" title="Surprise me: random style and settings (S)" aria-label="Surprise me"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M18 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span class="t">Surprise me</span></button>
+      <button class="btn icon" id="btnLive" title="Live: watch it move (L)" aria-label="Play live animation" aria-pressed="false" hidden><svg class="i" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" class="play"/><path d="M8 5v14M16 5v14" class="pause"/></svg></button>
       <button class="btn icon" id="btnFav" title="Save to favorites (F)" aria-label="Save to favorites" aria-pressed="false"><svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
       <button class="btn" id="btnDownload" title="Download in full quality (D)"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">Download</span></button>
       <button class="btn icon" id="btnNext" title="Next (→)" aria-label="Next"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -252,6 +256,7 @@ dialog.opts{width:min(1100px,96vw)}
     <kbd>← →</kbd><span>Step through your recent creations</span>
     <kbd>G</kbd><span>Open favorites</span>
     <kbd>V</kbd><span>View the preview full screen</span>
+    <kbd>L</kbd><span>Live: watch animated styles move (then choose Video to download a clip)</span>
   </div>
   <h4>Set it as your wallpaper</h4>
   <ul class="how">
@@ -268,7 +273,7 @@ dialog.opts{width:min(1100px,96vw)}
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
 <dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
-<dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"></div></dialog>
+<dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"><video id="viewVid" controls loop playsinline muted hidden style="max-width:100%;display:block;margin:auto;border-radius:6px"></video></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <!--SCRIPTS-->

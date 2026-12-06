@@ -604,7 +604,7 @@ void main(){
   col += mix(uShallow, vec3(1.), 0.4) * exp(-pow(uv.x - lx, 2.) * 3.) * smoothstep(0.3, 1., y01) * 0.35;
   // light shafts slanting down from the surface
   float slant = uLight.x * 0.4;
-  float xr = uv.x + (1. - y01) * slant;
+  float xr = uv.x + (1. - y01) * slant + 0.02 * sin(uTime * 0.5 + uv.y * 2.);
   float rays = 0.;
   rays += pow(max(0., fbm(vec2(xr * 6., 0.3) + uSeed.xy * 3., 4) + 0.1), 2.5) * 2.2;
   rays += pow(max(0., fbm(vec2(xr * 17., 2.1) + uSeed.yx * 3., 3) + 0.05), 3.) * 1.4;
@@ -618,14 +618,14 @@ void main(){
     vec2 gp = vec2(uv.x * z, z) * 1.4;
     float dune = fbm(gp * 0.4 + uSeed.zw * 4., 4);
     vec3 sand = uSand * (0.75 + 0.35 * dune);
-    float cs = caustic(gp * 0.9) * uCaustics;
+    float cs = caustic(gp * 0.9 + vec2(0.12, 0.07) * uTime) * uCaustics;
     sand += vec3(0.9, 1., 1.) * cs * 0.55;
     float fogz = 1. - exp(-z * 0.32 * (0.6 + uDepth));
     vec3 floorCol = mix(sand * mix(uShallow, vec3(1.), 0.35), col, fogz);
     col = mix(col, floorCol, smoothstep(0., 0.01, yy));
   }
   // drifting particles
-  vec3 m = starField(uv * 0.8 + uSeed.zw * 3., uMotes * 0.6, 0.6, uSeed.x);
+  vec3 m = starField(uv * 0.8 + uSeed.zw * 3. + vec2(0.004, 0.01) * uTime, uMotes * 0.6, 0.6, uSeed.x);
   col += m * mix(uShallow, vec3(1.), 0.5) * 0.6;
   // depth darkening toward the bottom corners
   col *= 0.75 + 0.25 * smoothstep(-0.1, 0.8, y01);
@@ -640,6 +640,7 @@ void main(){
     'Twilight': { deep: '#06051a', shallow: '#3a4aa8', sand: '#8a86a0' },
   };
   A.register({
+    animated: true,
     id: 'underwater', name: 'Underwater', category: 'Nature', blurb: 'Sun rays dancing through the sea',
     fx: { grain: 0.12, vignette: 0.35, glow: 0.25 },
     params: [

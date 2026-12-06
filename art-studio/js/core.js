@@ -204,6 +204,7 @@ precision highp float;
 uniform vec2 uRes;      // full image size in pixels
 uniform vec2 uOff;      // tile offset in pixels (GL coords)
 uniform vec4 uSeed;     // random values 0..1
+uniform float uTime;    // seconds, for live animation (0 for still pictures)
 out vec4 fragColor;
 #define PI 3.14159265359
 #define TAU 6.28318530718
@@ -522,7 +523,8 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     const t = {
       w, h, u: Math.min(w, h), U: Math.max(w, h), aspect: w / h,
       rng, noise: A.makeNoise(rng.fork('noise').random), params, seed, job, ctx,
-      shade: (frag, uniforms, o = {}) => A.shade(ctx, frag, Object.assign({ uSeed: [rng.random(), rng.random(), rng.random(), rng.random()] }, uniforms), Object.assign({}, job, o, { progress: (f) => job.progress(o.from !== undefined ? o.from + (o.to - o.from) * f : f) })),
+      time: opts.time || 0,
+      shade: (frag, uniforms, o = {}) => A.shade(ctx, frag, Object.assign({ uSeed: [rng.random(), rng.random(), rng.random(), rng.random()], uTime: opts.time || 0 }, uniforms), Object.assign({}, job, o, { progress: (f) => job.progress(o.from !== undefined ? o.from + (o.to - o.from) * f : f) })),
       seedVec: () => [rng.random(), rng.random(), rng.random(), rng.random()],
     };
     ctx.save();
