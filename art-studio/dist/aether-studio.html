@@ -201,6 +201,8 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
     <div class="dims" id="dims"></div>
 
     <h2>Finish</h2>
+    <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
+    <div class="ctl" id="effAmtWrap" hidden><label for="fxAmt">Effect size <output id="oAmt"></output></label><input type="range" id="fxAmt" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>
 
@@ -690,6 +692,12 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.restore();
     if (job.cancelled()) return null;
     const fx = opts.fx || {};
+    if (A.applyEffect && fx.effect && fx.effect !== 'none') {
+      ctx.save();
+      await A.applyEffect(ctx, w, h, fx, rng.fork('effect'), job);
+      ctx.restore();
+      if (job.cancelled()) return null;
+    }
     A.finish(ctx, w, h, fx, rng.fork('finish'));
     return canvas;
   };
@@ -1505,6 +1513,139 @@ void main(){
   });
 })();
 
+/* ============================ MOON & ECLIPSE ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const MOON_FS = `
+uniform float uMode, uR, uStars, uClouds, uHalo;
+uniform vec2 uC;
+uniform vec3 uL, uCorona, uSkyTop, uSkyLow, uTint;
+uniform mat3 uSpin;
+// craters from a 3D cellular pattern on the sphere
+float craters(vec3 p, float scale, vec3 L, out float rim){
+  vec3 q = p * scale;
+  vec3 i = floor(q), fr = fract(q);
+  float shade = 0.; rim = 0.;
+  for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){
+    vec3 g = vec3(x, y, z);
+    vec3 h = hash33(i + g + uSeed.xyz * 13.);
+    if (h.z > 0.55) continue;
+    vec3 c = g + h - fr;
+    float r = 0.18 + 0.32 * pow(h.x, 2.);
+    float d = length(c) / r;
+    if (d < 1.25) {
+      vec3 dir = normalize(-c);
+      // bowl: lit on the side away from the light, shadowed toward it
+      float bowl = smoothstep(1., 0.2, d) * dot(dir, L);
+      shade += bowl * 0.35;
+      rim += smoothstep(0.75, 1., d) * smoothstep(1.25, 1., d);
+    }
+  }
+  return shade;
+}
+vec3 moonSurface(vec3 n, vec3 L){
+  vec3 s = uSpin * n;
+  float maria = smoothstep(0.05, 0.25, fbm3(s * 1.6 + uSeed.yzw * 5., 5));
+  float grain = fbm3(s * 14., 4);
+  vec3 col = mix(vec3(0.78, 0.76, 0.72), vec3(0.38, 0.37, 0.36), maria);
+  col *= 0.88 + 0.25 * grain;
+  float rim1, rim2;
+  float c1 = craters(s, 5., uSpin * L, rim1);
+  float c2 = craters(s, 13., uSpin * L, rim2);
+  col *= 1. + c1 + c2 * 0.6;
+  col += vec3(0.08) * (rim1 + rim2 * 0.5);
+  return col * uTint;
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float y01 = fc.y / uRes.y;
+  vec3 col = mix(uSkyLow, uSkyTop, smoothstep(0., 1., y01));
+  vec2 d = uv - uC;
+  float r = length(d) / uR;
+  col += starField(uv + uSeed.zw * 4., uStars * 0.45, 0.7, uSeed.x) * (uMode < 1.5 ? 0.7 : 0.55) * smoothstep(0.6, 2.5, r);
+  float ang = atan(d.y, d.x);
+  float px = pxSize() / uR;
+  if (uMode < 1.5) {
+    // solar corona: radial streamers that fade with distance
+    float str = fbm(vec2(ang * 3.2, 0.5) + uSeed.xy * 7., 5);
+    float str2 = fbm(vec2(ang * 9., r * 0.6) + uSeed.zw * 7., 4);
+    float streamers = pow(clamp(0.55 + str * 1.4 + str2 * 0.6, 0., 2.), 2.2);
+    float corona = exp(-(r - 1.) * (2.4 - streamers * 0.75)) * step(1., r);
+    float inner = exp(-(r - 1.) * 18.) * step(1., r);
+    col += uCorona * (corona * 1.0 + inner * 1.6) * uHalo;
+    // prominences: small pink flames at the limb
+    float prom = smoothstep(0.62, 0.8, fbm(vec2(ang * 14., r * 8.) + 3.3, 4)) * smoothstep(1.06, 1.0, r) * step(1., r);
+    col += vec3(1., 0.25, 0.4) * prom * 2.;
+    // the moon's disk, faintly lit by earthshine
+    if (r < 1.) {
+      vec3 n = vec3(d / uR, sqrt(max(0., 1. - r * r)));
+      vec3 m = moonSurface(n, vec3(0., 0., 1.)) * 0.012;
+      col = mix(col, m, smoothstep(1., 1. - 2. * px, r));
+    }
+    if (uMode > 0.5) { // diamond ring
+      vec2 dp = uC + uR * vec2(cos(uSeed.x * 6.28), sin(uSeed.x * 6.28)) * 1.0;
+      float dd = length(uv - dp);
+      vec2 q = uv - dp;
+      float flare = 0.006 / (dd + 0.004) + 0.0007 / (abs(q.x) + 0.0006) * exp(-abs(q.y) * 30.) * 0.4 + 0.0007 / (abs(q.y) + 0.0006) * exp(-abs(q.x) * 30.) * 0.4;
+      col += vec3(1., 0.97, 0.9) * flare * 1.4;
+    }
+  } else {
+    // moonlight halo and thin clouds
+    col += uTint * 0.25 * exp(-(r - 1.) * 2.5) * step(1., r) * uHalo;
+    col += uTint * 0.08 * exp(-(r - 1.) * 0.5) * step(1., r) * uHalo;
+    if (r < 1.) {
+      float ri = min(r, 0.985);
+      vec3 n = vec3(normalize(d) * ri, sqrt(max(0., 1. - ri * ri)));
+      vec3 m = moonSurface(n, uL);
+      float ndl = clamp(dot(n, uL), 0., 1.);
+      float dif = clamp(1.6 * ndl / (ndl + n.z + 0.05), 0., 1.15) * smoothstep(0., 0.06, ndl); // Lommel-Seeliger: no dark limb
+      vec3 lit = m * dif * 1.15 + m * 0.015; // earthshine
+      col = mix(col, lit, smoothstep(1., 1. - 2. * px, r));
+    }
+    float cl = fbm(uv * vec2(1.5, 5.) + uSeed.xy * 9., 6);
+    float clouds = smoothstep(0.05, 0.45, cl) * uClouds;
+    vec3 cc = mix(uSkyLow * 1.4, uTint * 0.6, exp(-max(r - 1., 0.) * 1.5));
+    col = mix(col, cc, clouds * 0.8);
+  }
+  col = 1. - exp(-col * 1.5);
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  A.register({
+    id: 'moon', name: 'Moon & Eclipse', category: 'Space', blurb: 'A cratered moon or a total eclipse',
+    fx: { grain: 0.12, vignette: 0.25 },
+    params: [
+      P.select('mode', 'Scene', [{ value: 'auto', label: 'Surprise me' }, { value: 'full', label: 'Full moon' }, { value: 'crescent', label: 'Crescent' }, { value: 'eclipse', label: 'Eclipse' }, { value: 'ring', label: 'Diamond ring' }], 'auto'),
+      P.range('size', 'Size', 0.1, 0.9, 0.45),
+      P.range('halo', 'Glow', 0, 2, 1),
+      P.range('clouds', 'Clouds', 0, 1, 0.3),
+      P.range('stars', 'Stars', 0, 2, 0.8),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const mode = p.mode === 'auto' ? rng.weighted([['full', 2], ['crescent', 2], ['eclipse', 1.5], ['ring', 1]]) : p.mode;
+      const modeN = { eclipse: 0, ring: 1, full: 2, crescent: 3 }[mode];
+      let L;
+      if (mode === 'full') L = [rng.range(-0.25, 0.25), rng.range(-0.2, 0.2), 1];
+      else { const a = rng.range(0, 6.28); L = [Math.cos(a), Math.sin(a) * 0.5, rng.range(-0.45, 0.35)]; }
+      const ln = Math.hypot(...L); L = L.map((v) => v / ln);
+      const ay = rng.range(0, 6.28), ax = rng.range(-0.4, 0.4);
+      const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+      const spin = [cy, 0, -sy, sy * sx, cx, cy * sx, sy * cx, -sx, cy * cx];
+      const night = rng.pick([['#02040c', '#0b1530'], ['#03030a', '#141030'], ['#020608', '#0b2230'], ['#050308', '#24121c']]);
+      const tints = [[1, 0.97, 0.92], [1, 0.9, 0.78], [0.92, 0.96, 1], [1, 0.82, 0.62]];
+      const R = p.size * 0.5;
+      const cpos = [rng.range(-0.35, 0.35) * t.aspect * (1 - p.size * 0.6), rng.range(-0.15, 0.2)];
+      await t.shade(MOON_FS, {
+        uMode: modeN, uR: R, uStars: p.stars, uClouds: modeN >= 2 ? p.clouds : 0, uHalo: p.halo, uC: cpos, uL: L,
+        uCorona: f(rng.pick(['#e8f0ff', '#fff4e0', '#e0ecff'])), uSkyTop: f(night[0]), uSkyLow: f(night[1]), uTint: rng.pick(tints), uSpin: spin,
+      }, { tile: 768 });
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — Nature generators */
@@ -1518,6 +1659,7 @@ void main(){
 uniform float uMode;
 uniform vec3 uSun, uSunCol, uSkyTop, uSkyHor, uFogCol;
 uniform vec3 uRock, uRock2, uGrass, uSand;
+uniform float uCloudSea;
 uniform float uSnow, uWaterH, uClouds, uHaze, uCamH, uYaw, uPitch, uRough, uExposure, uGrassAmt, uFocal;
 uniform vec2 uCamXZ;
 uniform vec3 uWaterCol;
@@ -1550,12 +1692,23 @@ float terrain(vec2 x, int oct){
   return h;
 }
 
+float cloudTop(vec2 x){
+  float b = fbm(x / 650. + 7.7, 4);
+  float puff = sqrt(max(fbm(x / 170. + 3.1, 4) + 0.38, 0.));
+  float small = sqrt(max(fbm(x / 55. + 9.4, 3) + 0.3, 0.));
+  return uCloudSea + 70. * b + 34. * puff + 9. * small;
+}
+float sceneH(vec2 x, int oct){
+  float h = terrain(x, oct);
+  if (uCloudSea > -900.) h = max(h, cloudTop(x));
+  return h;
+}
 float march(vec3 ro, vec3 rd, float tmax, int oct, int steps){
   float t = 1.;
   for (int i = 0; i < 400; i++){
     if (i >= steps) break;
     vec3 p = ro + rd * t;
-    float h = p.y - terrain(p.xz, oct);
+    float h = p.y - sceneH(p.xz, oct);
     if (abs(h) < 0.0012 * t || t > tmax) break;
     t += (uMode < 0.5 ? 0.42 : 0.4) * h;
   }
@@ -1597,7 +1750,20 @@ vec3 sky(vec3 rd){
   return c;
 }
 
+vec3 shadeCloud(vec3 pos, vec3 rd, float t){
+  float e = 0.004 * t + 1.;
+  vec3 n = normalize(vec3(cloudTop(pos.xz - vec2(e, 0.)) - cloudTop(pos.xz + vec2(e, 0.)), 1.2 * e, cloudTop(pos.xz - vec2(0., e)) - cloudTop(pos.xz + vec2(0., e))));
+  float dif = clamp(dot(n, uSun) * 0.8 + 0.25, 0., 1.);
+  float fwd = pow(max(dot(rd, uSun), 0.), 6.);
+  float dens = smoothstep(-30., 80., pos.y - uCloudSea);
+  vec3 shadow = uSkyTop * 0.5 + uFogCol * 0.35;
+  vec3 lit = uSunCol * 1.45 + 0.1;
+  vec3 col = mix(shadow * (0.7 + 0.3 * dens), lit, dif * (0.35 + 0.65 * dens));
+  col += uSunCol * fwd * 0.6;
+  return col;
+}
 vec3 shade(vec3 pos, vec3 rd, float t, bool cheap){
+  if (uCloudSea > -900. && cloudTop(pos.xz) >= terrain(pos.xz, 9) - 0.5) return shadeCloud(pos, rd, t);
   vec3 n = calcNormal(pos, t);
   float hgt = pos.y;
   float slope = n.y;
@@ -1626,6 +1792,7 @@ vec3 shade(vec3 pos, vec3 rd, float t, bool cheap){
   lin += (uSkyTop * amb * 0.32 + uSkyHor * amb * 0.12) * (uMode < 0.5 ? 1. : 2.4);
   lin += uSunCol * bac * 0.12 * (1. - sha * 0.5);
   vec3 col = alb * lin;
+  if (uCloudSea > -900.) { float ct = cloudTop(pos.xz); col = mix(col, uSkyTop * 0.5 + uFogCol * 0.35 + uSunCol * 0.25, smoothstep(ct + 45., ct - 5., pos.y) * 0.85); }
   // snow sparkle / specular
   if (uMode < 0.5) col += uSunCol * pow(clamp(dot(reflect(rd, n), uSun), 0., 1.), 24.) * 0.25 * sha * step(0.8, alb.b);
   return col;
@@ -1648,6 +1815,7 @@ void main(){
   float gh = terrain(uCamXZ, 10);
   float camY = gh + uCamH;
   if (uWaterH > -900.) camY = max(camY, uWaterH + uCamH * 0.7);
+  if (uCloudSea > -900.) camY = max(camY, uCloudSea + 70. + uCamH);
   vec3 ro = vec3(uCamXZ.x, camY, uCamXZ.y);
   vec3 fw = normalize(vec3(sin(uYaw), uPitch, cos(uYaw)));
   vec3 rt = normalize(cross(vec3(0., 1., 0.), fw));
@@ -1718,7 +1886,7 @@ void main(){
     params: [
       P.select('time', 'Light', timeOpts, 'auto'),
       P.select('season', 'Season', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SEASONS).map((k) => ({ value: k, label: k }))), 'auto'),
-      P.toggle('lake', 'Lake', true),
+      P.select('floor', 'Below', [{ value: 'auto', label: 'Surprise me' }, { value: 'lake', label: 'Lake' }, { value: 'clouds', label: 'Sea of clouds' }, { value: 'valley', label: 'Valley' }], 'auto'),
       P.range('height', 'Camera height', 0.1, 1, 0.35),
       P.range('rough', 'Ruggedness', 0.6, 1.4, 1),
       P.range('haze', 'Haze', 0, 2, 0.8),
@@ -1730,11 +1898,12 @@ void main(){
       const se = SEASONS[p.season === 'auto' ? rng.weighted([['Summer', 3], ['Autumn', 2], ['Winter', 2], ['Canyon', 1]]) : p.season];
       const yaw = rng.range(0, 6.28);
       const sunAz = yaw + rng.range(-0.9, 0.9);
+      const floor = p.floor === 'auto' ? rng.weighted([['lake', 4], ['clouds', 3], ['valley', 2]]) : (p.floor || 'lake');
       await t.shade(TERRAIN_FS, {
         uMode: 0, uSun: sunVec(tm.el, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f(se.rock), uRock2: f(se.rock2), uGrass: f(se.grass), uSand: f(se.sand), uWaterCol: f(se.water),
         uSnow: se.snow + rng.range(-40, 40), uGrassAmt: se.grassAmt,
-        uWaterH: p.lake ? rng.range(-110, -40) : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
+        uWaterH: floor === 'lake' ? rng.range(-110, -40) : -1000, uCloudSea: floor === 'clouds' ? rng.range(0, 90) : -1000, uClouds: tm.clouds !== undefined ? Math.max(p.clouds, tm.clouds) : p.clouds,
         uHaze: p.haze, uCamH: 10 + p.height * 120, uYaw: yaw, uPitch: rng.range(-0.06, 0.04) - p.height * 0.05,
         uRough: p.rough, uExposure: tm.exp, uCamXZ: [rng.range(-4000, 4000), rng.range(-4000, 4000)], uFocal: rng.range(1.3, 1.9),
       }, { tile: 384 });
@@ -1763,7 +1932,7 @@ void main(){
       await t.shade(TERRAIN_FS, {
         uMode: 1, uSun: sunVec(Math.min(tm.el, 0.22) + 0.04, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f('#7a5236'), uRock2: f('#8a6040'), uGrass: f('#6b6b3a'), uSand: f(sand), uWaterCol: f('#224'),
-        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: 12 + p.height * 70,
+        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uCloudSea: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: 12 + p.height * 70,
         uYaw: yaw, uPitch: rng.range(-0.16, -0.07), uRough: 1, uExposure: tm.exp * 0.95, uCamXZ: [rng.range(-3000, 3000), rng.range(-3000, 3000)], uFocal: rng.range(1.4, 2),
       }, { tile: 384 });
     },
@@ -3254,6 +3423,728 @@ void main(){
 
 </script>
 <script>
+/* Aether — more styles: bokeh, cherry blossom, city lights, rolling hills */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const hex = C.hex;
+  const fillBg = (ctx, t, rgb) => { ctx.fillStyle = C.rgba(rgb); ctx.fillRect(0, 0, t.w, t.h); };
+
+  /* ============================ BOKEH ============================ */
+  const BOKEH = {
+    'City night': { bg: ['#05060d', '#141a33'], cols: ['#ffb347', '#ffe0a3', '#ff6b6b', '#6fa8ff', '#ffffff'] },
+    'Holiday': { bg: ['#07090a', '#1a1410'], cols: ['#ffcf5c', '#ff4d4d', '#ffe9b0', '#4cd38a', '#ffb000'] },
+    'Pastel dream': { bg: ['#2a2340', '#5d4a7a'], cols: ['#ffd1dc', '#c3f0ff', '#fff3b0', '#d7c4ff', '#ffffff'] },
+    'Neon': { bg: ['#05010d', '#1b0530'], cols: ['#ff2bd6', '#00f0ff', '#8a5cff', '#ff6a3d', '#ffffff'] },
+    'Golden hour': { bg: ['#2b1406', '#7a3e12'], cols: ['#ffd27a', '#fff1c9', '#ffb347', '#ff8c42', '#ffffff'] },
+    'Ocean': { bg: ['#020c14', '#06304a'], cols: ['#58e1ff', '#b2f7ff', '#2bd4c0', '#ffffff', '#6aa9ff'] },
+  };
+  function bokehDisc(ctx, x, y, r, col, alpha, shape, rot) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, C.rgba(col, alpha * 0.55));
+    g.addColorStop(0.78, C.rgba(col, alpha * 0.7));
+    g.addColorStop(0.92, C.rgba(C.lerp(col, [255, 255, 255], 0.3), alpha * 0.95));
+    g.addColorStop(1, C.rgba(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    if (shape === 'round') ctx.arc(x, y, r, 0, TAU);
+    else { const n = shape === 'hex' ? 6 : 7; for (let i = 0; i <= n; i++) { const a = rot + (i / n) * TAU; i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } }
+    ctx.fill();
+  }
+  A.register({
+    id: 'bokeh', name: 'Bokeh Lights', category: 'Abstract', blurb: 'Out-of-focus lights glowing in the dark',
+    fx: { grain: 0.18, vignette: 0.35 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BOKEH).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.select('shape', 'Aperture', [{ value: 'round', label: 'Round' }, { value: 'hex', label: 'Hexagon' }, { value: 'hept', label: 'Seven blades' }], 'round'),
+      P.range('count', 'Lights', 40, 400, 160, 10),
+      P.range('size', 'Size', 0.4, 2, 1),
+      P.range('glow', 'Glow', 0.3, 1.5, 0.9),
+      P.toggle('sparkle', 'Sparkles', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = BOKEH[p.look === 'auto' ? rng.pick(Object.keys(BOKEH)) : p.look];
+      const bg = lk.bg.map(hex), cols = lk.cols.map(hex);
+      const g = ctx.createLinearGradient(0, 0, w * 0.3, h);
+      g.addColorStop(0, C.rgba(bg[0])); g.addColorStop(1, C.rgba(bg[1]));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      // a soft colour haze
+      for (let i = 0; i < 4; i++) {
+        const x = rng.random() * w, y = rng.random() * h, r = u * rng.range(0.4, 0.9);
+        const hg = ctx.createRadialGradient(x, y, 0, x, y, r);
+        hg.addColorStop(0, C.rgba(rng.pick(cols), 0.12 * p.glow)); hg.addColorStop(1, C.rgba(cols[0], 0));
+        ctx.fillStyle = hg; ctx.fillRect(0, 0, w, h);
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      // lights gather along a gentle diagonal band, like a street out of focus
+      const bandA = rng.range(-0.5, 0.5), bandY = rng.range(0.35, 0.65);
+      const layers = [{ n: 0.55, r: [0.008, 0.025], a: 0.35 }, { n: 0.3, r: [0.025, 0.06], a: 0.28 }, { n: 0.15, r: [0.06, 0.14], a: 0.16 }];
+      for (const L of layers) {
+        const n = Math.round(p.count * L.n * Math.sqrt(t.aspect));
+        for (let i = 0; i < n; i++) {
+          const x = rng.random() * w;
+          const yc = h * bandY + (x - w / 2) * Math.tan(bandA) + noise.n2(x / u * 1.5, 3.3) * u * 0.15;
+          const y = rng.chance(0.75) ? yc + rng.gauss(0, u * 0.18) : rng.random() * h;
+          const r = u * rng.range(L.r[0], L.r[1]) * p.size;
+          bokehDisc(ctx, x, y, r, rng.pick(cols), L.a * p.glow * rng.range(0.5, 1.2), p.shape, rng.range(0, 1) * 0.1 + 0.3);
+        }
+        await t.job.yield();
+      }
+      if (p.sparkle) {
+        for (let i = 0; i < 40; i++) {
+          const x = rng.random() * w, y = rng.random() * h, s = u * rng.range(0.002, 0.006);
+          const c = rng.pick(cols);
+          const sg = ctx.createRadialGradient(x, y, 0, x, y, s * 4);
+          sg.addColorStop(0, C.rgba([255, 255, 255], 0.9)); sg.addColorStop(0.2, C.rgba(c, 0.5)); sg.addColorStop(1, C.rgba(c, 0));
+          ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, s * 4, 0, TAU); ctx.fill();
+          ctx.strokeStyle = C.rgba(c, 0.5); ctx.lineWidth = Math.max(0.5, s * 0.3);
+          ctx.beginPath(); ctx.moveTo(x - s * 6, y); ctx.lineTo(x + s * 6, y); ctx.moveTo(x, y - s * 6); ctx.lineTo(x, y + s * 6); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  });
+
+  /* ============================ CHERRY BLOSSOM ============================ */
+  const BLOSSOM = {
+    'Sakura': { sky: ['#fdf3f1', '#f6d7dc', '#e9eef5'], petal: '#f7b7c8', center: '#c2185b', bark: '#2b1d1f', sun: null },
+    'Dusk': { sky: ['#2c2548', '#8c5a8c', '#f2a48c'], petal: '#ffc2d4', center: '#a3154f', bark: '#140c14', sun: '#ffe0c4' },
+    'White plum': { sky: ['#eef2f5', '#dfe7ee', '#f7f4ee'], petal: '#fbfbf8', center: '#d4a017', bark: '#22201e', sun: null },
+    'Moonlit': { sky: ['#060a1c', '#16224a', '#2c3c6e'], petal: '#ffd6e6', center: '#c2185b', bark: '#05060c', sun: '#f6f1df' },
+    'Peach': { sky: ['#fff4e6', '#ffd9c2', '#fbe3e8'], petal: '#ff9e8a', center: '#b23a48', bark: '#3a2418', sun: '#fff1d6' },
+  };
+  function flower(ctx, x, y, r, rot, petal, center, squash, alpha) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1, squash);
+    for (let i = 0; i < 5; i++) {
+      ctx.save(); ctx.rotate((i / 5) * TAU);
+      const g = ctx.createLinearGradient(0, 0, 0, -r);
+      g.addColorStop(0, C.rgba(C.lerp(petal, center, 0.35), alpha)); g.addColorStop(1, C.rgba(C.lerp(petal, [255, 255, 255], 0.35), alpha));
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(r * 0.55, -r * 0.25, r * 0.5, -r * 0.95, r * 0.12, -r);
+      ctx.lineTo(0, -r * 0.88); // the little notch
+      ctx.lineTo(-r * 0.12, -r);
+      ctx.bezierCurveTo(-r * 0.5, -r * 0.95, -r * 0.55, -r * 0.25, 0, 0);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = C.rgba(center, alpha);
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.18, 0, TAU); ctx.fill();
+    ctx.strokeStyle = C.rgba(center, alpha * 0.8); ctx.lineWidth = r * 0.04;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42); ctx.stroke(); }
+    ctx.restore();
+  }
+  A.register({
+    id: 'blossom', name: 'Cherry Blossom', category: 'Art', blurb: 'A flowering branch in spring light',
+    fx: { grain: 0.15, vignette: 0.1 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BLOSSOM).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('flowers', 'Flowers', 0.3, 2, 1),
+      P.range('size', 'Flower size', 0.5, 2, 1),
+      P.range('reach', 'Branch reach', 0.5, 1.4, 1),
+      P.range('petals', 'Falling petals', 0, 2, 1),
+      P.toggle('depth', 'Soft background', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const lk = BLOSSOM[p.look === 'auto' ? rng.pick(Object.keys(BLOSSOM)) : p.look];
+      const sky = lk.sky.map(hex), petal = hex(lk.petal), center = hex(lk.center), bark = hex(lk.bark);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, h);
+      if (lk.sun) {
+        const sx = w * rng.range(0.55, 0.85), sy = h * rng.range(0.2, 0.4), sr = u * rng.range(0.08, 0.13);
+        const sg = ctx.createRadialGradient(sx, sy, sr * 0.8, sx, sy, sr * 4);
+        sg.addColorStop(0, C.rgba(hex(lk.sun), 0.35)); sg.addColorStop(1, C.rgba(hex(lk.sun), 0));
+        ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = C.rgba(hex(lk.sun), 0.95); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill();
+      }
+      // blurred blossoms far behind
+      if (p.depth) {
+        for (let i = 0; i < 26; i++) {
+          const x = rng.random() * w, y = rng.random() * h, r = u * rng.range(0.03, 0.09);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, C.rgba(petal, 0.28)); g.addColorStop(1, C.rgba(petal, 0));
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+      }
+      // grow the branch from an edge
+      const fromLeft = rng.chance(0.5);
+      const tips = [];
+      const segs = [];
+      function grow(x, y, ang, len, wid, depth) {
+        let cx = x, cy = y, a = ang;
+        const steps = 6;
+        const pts = [[cx, cy, wid]];
+        for (let s = 0; s < steps; s++) {
+          a += rng.range(-0.28, 0.28);
+          a += (Math.PI / 2 - a) * 0.02; // a little droop
+          const l = len / steps;
+          cx += Math.cos(a) * l; cy += Math.sin(a) * l;
+          pts.push([cx, cy, wid * (1 - (s + 1) / steps * 0.45)]);
+        }
+        segs.push(pts);
+        if (depth <= 0 || len < u * 0.03) { tips.push([cx, cy]); return; }
+        const kids = rng.int(2, 3);
+        for (let k = 0; k < kids; k++) {
+          const na = a + rng.range(0.25, 0.75) * (k % 2 ? 1 : -1) + rng.range(-0.15, 0.15);
+          grow(cx, cy, na, len * rng.range(0.55, 0.75), wid * 0.6, depth - 1);
+        }
+        // small twigs along the way get flowers too
+        for (let s = 2; s < pts.length - 1; s += 2) if (rng.chance(0.5)) tips.push([pts[s][0], pts[s][1]]);
+      }
+      const sx = fromLeft ? -u * 0.05 : w + u * 0.05, sy = h * rng.range(0.1, 0.45);
+      const ang = fromLeft ? rng.range(-0.25, 0.35) : Math.PI - rng.range(-0.25, 0.35);
+      grow(sx, sy, ang, u * 0.55 * p.reach * Math.max(1, t.aspect * 0.7), u * 0.045, 4);
+      if (rng.chance(0.6)) grow(sx, sy + u * rng.range(0.15, 0.35), ang + (fromLeft ? 0.35 : -0.35), u * 0.35 * p.reach, u * 0.028, 3);
+      // draw bark: tapered polygons along each segment
+      ctx.fillStyle = C.rgba(bark);
+      for (const pts of segs) {
+        ctx.beginPath();
+        const left = [], right = [];
+        for (let i = 0; i < pts.length; i++) {
+          const [x, y, wd] = pts[i];
+          const [nx, ny] = i < pts.length - 1 ? [pts[i + 1][0] - x, pts[i + 1][1] - y] : [x - pts[i - 1][0], y - pts[i - 1][1]];
+          const l = Math.hypot(nx, ny) || 1;
+          left.push([x - (ny / l) * wd / 2, y + (nx / l) * wd / 2]); right.push([x + (ny / l) * wd / 2, y - (nx / l) * wd / 2]);
+        }
+        left.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
+        for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+        ctx.closePath(); ctx.fill();
+        // joint caps
+        for (const [x, y, wd] of pts) { ctx.beginPath(); ctx.arc(x, y, wd / 2, 0, TAU); ctx.fill(); }
+      }
+      // flower clusters
+      const fr = u * 0.018 * p.size;
+      for (const [x, y] of tips) {
+        const n = Math.round(rng.int(3, 8) * p.flowers);
+        for (let i = 0; i < n; i++) {
+          const fx = x + rng.gauss(0, fr * 1.6), fy = y + rng.gauss(0, fr * 1.6);
+          if (rng.chance(0.18)) { // bud
+            ctx.fillStyle = C.rgba(C.lerp(petal, center, 0.4)); ctx.beginPath(); ctx.ellipse(fx, fy, fr * 0.28, fr * 0.4, rng.range(0, TAU), 0, TAU); ctx.fill();
+          } else flower(ctx, fx, fy, fr * rng.range(0.7, 1.25), rng.range(0, TAU), petal, center, rng.range(0.55, 1), 0.96);
+        }
+      }
+      // falling petals
+      const np = Math.round(60 * p.petals * t.aspect);
+      for (let i = 0; i < np; i++) {
+        const x = rng.random() * w, y = rng.random() * h, r = fr * rng.range(0.25, 0.5);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, TAU)); ctx.scale(1, rng.range(0.3, 0.8));
+        ctx.fillStyle = C.rgba(petal, rng.range(0.5, 0.9));
+        ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r, 0, 0, r); ctx.quadraticCurveTo(-r, 0, 0, -r); ctx.fill();
+        ctx.restore();
+      }
+      A.draw.paper(ctx, t, 0.35);
+    },
+  });
+
+  /* ============================ CITY LIGHTS ============================ */
+  const CITY = {
+    'Night': { sky: ['#02040c', '#0b1430', '#26305a'], glow: '#ff9a4a', win: ['#ffd27a', '#ffe9b8', '#fff4dc', '#9fd0ff'], body: '#05070f' },
+    'Dusk': { sky: ['#1a1f4a', '#7a4a7a', '#ff9a6a'], glow: '#ffb070', win: ['#ffd27a', '#ffe9b8', '#fff4dc'], body: '#141428' },
+    'Neon': { sky: ['#05010d', '#1a0533', '#4a0f5a'], glow: '#ff2bd6', win: ['#ff2bd6', '#00f0ff', '#8a5cff', '#ffe066'], body: '#07020f' },
+    'Blue hour': { sky: ['#0a1a3a', '#1f3f7a', '#5a7ab8'], glow: '#ffcf8a', win: ['#ffd27a', '#ffe9b8', '#ffffff'], body: '#0b1328' },
+    'Snow': { sky: ['#1a2233', '#3a4a66', '#8a98b0'], glow: '#ffd9a8', win: ['#ffd27a', '#ffe9b8'], body: '#141a28' },
+  };
+  A.register({
+    id: 'city', name: 'City Lights', category: 'Art', blurb: 'A glowing skyline over the river',
+    fx: { grain: 0.18, vignette: 0.3 },
+    params: [
+      P.select('look', 'Time', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(CITY).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('density', 'Buildings', 0.4, 1.6, 1),
+      P.range('height', 'Skyscrapers', 0.4, 1.6, 1),
+      P.range('lights', 'Window lights', 0.1, 1, 0.55),
+      P.toggle('river', 'River', true),
+      P.toggle('moon', 'Moon', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const lk = CITY[p.look === 'auto' ? rng.pick(Object.keys(CITY)) : p.look];
+      const sky = lk.sky.map(hex), glow = hex(lk.glow), wins = lk.win.map(hex), body = hex(lk.body);
+      const ground = p.river ? h * rng.range(0.62, 0.7) : h * 0.92;
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, ground, [[0, C.rgba(sky[0])], [0.65, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, ground);
+      for (let i = 0; i < 400 * t.aspect; i++) {
+        const x = rng.random() * w, y = Math.pow(rng.random(), 1.8) * ground * 0.7;
+        ctx.fillStyle = `rgba(255,255,255,${rng.range(0.15, 0.8)})`; ctx.beginPath(); ctx.arc(x, y, u * 0.0008 * (0.5 + Math.pow(rng.random(), 5) * 2.5), 0, TAU); ctx.fill();
+      }
+      if (p.moon) {
+        const mx = w * rng.range(0.15, 0.85), my = ground * rng.range(0.15, 0.35), mr = u * rng.range(0.03, 0.05);
+        const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 6); mg.addColorStop(0, 'rgba(255,248,230,0.25)'); mg.addColorStop(1, 'rgba(255,248,230,0)');
+        ctx.fillStyle = mg; ctx.fillRect(0, 0, w, ground); ctx.fillStyle = '#fbf6e8'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+      }
+      // light pollution glow over the city
+      const lg = ctx.createLinearGradient(0, ground - u * 0.5, 0, ground);
+      lg.addColorStop(0, C.rgba(glow, 0)); lg.addColorStop(1, C.rgba(glow, 0.35));
+      ctx.fillStyle = lg; ctx.fillRect(0, ground - u * 0.5, w, u * 0.5);
+      const layers = 3;
+      for (let L = 0; L < layers; L++) {
+        const k = L / (layers - 1);
+        const col = C.lerp(C.lerp(sky[2], body, 0.55), body, k);
+        const scale = 0.55 + k * 0.45;
+        let x = -rng.range(0, u * 0.05);
+        while (x < w) {
+          const bw = u * rng.range(0.03, 0.09) * scale;
+          const tall = rng.chance(0.12 * p.height) ? rng.range(0.35, 0.6) : rng.range(0.08, 0.28);
+          const bh = u * tall * scale * p.height * (0.7 + 0.5 * (1 - Math.abs(x / w - 0.5) * 1.6));
+          const top = ground - bh;
+          ctx.fillStyle = C.rgba(col);
+          ctx.fillRect(x, top, bw, bh + 1);
+          // roof details
+          const roof = rng.random();
+          if (roof < 0.25) { ctx.fillRect(x + bw * 0.2, top - bh * 0.06, bw * 0.6, bh * 0.06 + 1); ctx.fillRect(x + bw * 0.35, top - bh * 0.1, bw * 0.3, bh * 0.05); }
+          else if (roof < 0.4) { ctx.fillRect(x + bw * 0.48, top - bh * 0.18, Math.max(1, bw * 0.04), bh * 0.18); ctx.fillStyle = 'rgba(255,60,60,0.9)'; ctx.beginPath(); ctx.arc(x + bw * 0.5, top - bh * 0.18, Math.max(1, u * 0.0015), 0, TAU); ctx.fill(); }
+          else if (roof < 0.5) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + bw / 2, top - bw * 0.5); ctx.lineTo(x + bw, top); ctx.fill(); }
+          // windows
+          const ww = Math.max(1, bw * 0.08), wh = Math.max(1, ww * 1.4);
+          const gx = ww * 2.2, gy = wh * 2;
+          const litP = p.lights * (0.5 + k * 0.5) * rng.range(0.5, 1.3);
+          const wcol = rng.pick(wins);
+          for (let yy = top + gy; yy < ground - gy * 0.5; yy += gy) {
+            for (let xx = x + gx * 0.6; xx < x + bw - ww; xx += gx) {
+              if (!rng.chance(litP)) continue;
+              ctx.fillStyle = C.rgba(rng.chance(0.85) ? wcol : rng.pick(wins), rng.range(0.55, 1) * (0.5 + 0.5 * k));
+              ctx.fillRect(xx, yy, ww, wh);
+            }
+          }
+          x += bw + u * rng.range(0, 0.012) * scale / p.density;
+        }
+        // haze between layers
+        if (L < layers - 1) {
+          const hz = ctx.createLinearGradient(0, ground - u * 0.25, 0, ground);
+          hz.addColorStop(0, C.rgba(glow, 0)); hz.addColorStop(1, C.rgba(C.lerp(glow, sky[2], 0.5), 0.18));
+          ctx.fillStyle = hz; ctx.fillRect(0, ground - u * 0.25, w, u * 0.25);
+        }
+        await t.job.yield();
+      }
+      if (p.river) {
+        const rh = h - ground;
+        ctx.save(); ctx.translate(0, ground * 2); ctx.scale(1, -1);
+        ctx.globalAlpha = 0.55;
+        ctx.drawImage(ctx.canvas, 0, ground - rh, w, rh, 0, ground - rh, w, rh);
+        ctx.restore();
+        const wg = ctx.createLinearGradient(0, ground, 0, h);
+        wg.addColorStop(0, C.rgba(body, 0.25)); wg.addColorStop(1, C.rgba(body, 0.85));
+        ctx.fillStyle = wg; ctx.fillRect(0, ground, w, rh);
+        // shimmering streaks of reflected light
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 260 * t.aspect; i++) {
+          const x = rng.random() * w, y = ground + Math.pow(rng.random(), 1.4) * rh;
+          ctx.fillStyle = C.rgba(rng.pick(wins.concat([glow])), rng.range(0.05, 0.3));
+          ctx.fillRect(x, y, u * rng.range(0.004, 0.03), Math.max(1, u * 0.0015));
+        }
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = C.rgba(C.lerp(glow, [255, 255, 255], 0.4), 0.35); ctx.fillRect(0, ground, w, Math.max(1, u * 0.0015));
+      } else { ctx.fillStyle = C.rgba(body); ctx.fillRect(0, ground, w, h - ground); }
+    },
+  });
+
+  /* ============================ ROLLING HILLS ============================ */
+  const HILLS = {
+    'Spring': { sky: ['#8ec5ea', '#d7ecf7', '#fff8e8'], hills: ['#a7c957', '#6a994e', '#86b649', '#3f7d3a', '#2d5a27'], tree: '#1f3d1d', rows: '#5c8a3a', flower: '#ff5d5d', road: '#e9dcc0' },
+    'Summer gold': { sky: ['#5fa8e0', '#bfe0f5', '#fff3d6'], hills: ['#e9c46a', '#d4a24c', '#b5893b', '#8a9a3a', '#5a6e2a'], tree: '#2f3d1a', rows: '#c48a2a', flower: '#ff3b3b', road: '#f1e4c8' },
+    'Lavender': { sky: ['#9bb8e8', '#dbe4f7', '#fdf0e8'], hills: ['#b7a6dd', '#8e7cc3', '#9aa65a', '#6e5aa8', '#4a3a7a'], tree: '#24331c', rows: '#6a4fa8', flower: '#f7f0ff', road: '#efe2cc' },
+    'Autumn': { sky: ['#e8b88a', '#f5d9b8', '#fff3e0'], hills: ['#d9894a', '#b8642e', '#c99a3a', '#8a4a22', '#5a2e16'], tree: '#3a1e10', rows: '#9a5a2a', flower: '#ffd23f', road: '#f0dcc0' },
+    'Sunset': { sky: ['#3a2a6a', '#e0708a', '#ffcf8a'], hills: ['#c26a7a', '#8a4a7a', '#6a3a6a', '#4a2a5a', '#2a1a3a'], tree: '#1a0f22', rows: '#5a2a5a', flower: '#ffd6a8', road: '#f0c8a8' },
+  };
+  A.register({
+    id: 'hills', name: 'Rolling Hills', category: 'Nature', blurb: 'Fields, cypress trees and a winding road',
+    fx: { grain: 0.18, vignette: 0.15 },
+    params: [
+      P.select('look', 'Season', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(HILLS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('hills', 'Hills', 3, 7, 5, 1),
+      P.range('trees', 'Trees', 0, 1.5, 0.8),
+      P.range('rows', 'Field rows', 0, 1, 0.7),
+      P.toggle('road', 'Winding road', true),
+      P.toggle('flowers', 'Flowers', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = HILLS[p.look === 'auto' ? rng.pick(Object.keys(HILLS)) : p.look];
+      const sky = lk.sky.map(hex), hl = lk.hills.map(hex);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h * 0.6, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, h);
+      // sun
+      const sx = w * rng.range(0.2, 0.8), sy = h * rng.range(0.12, 0.3), sr = u * 0.05;
+      const sg = ctx.createRadialGradient(sx, sy, sr, sx, sy, sr * 8); sg.addColorStop(0, 'rgba(255,250,230,0.5)'); sg.addColorStop(1, 'rgba(255,250,230,0)');
+      ctx.fillStyle = sg; ctx.fillRect(0, 0, w, h); ctx.fillStyle = 'rgba(255,252,240,0.95)'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill();
+      // puffy clouds: overlapping shaded puffs with a flat base
+      const cloudShade = C.lerp(sky[1], [120, 120, 150], 0.25);
+      for (let c = 0; c < rng.int(3, 6); c++) {
+        const cx = rng.random() * w, cy = h * rng.range(0.1, 0.32), cs = u * rng.range(0.035, 0.07);
+        const puffs = [];
+        const np = rng.int(5, 9);
+        for (let i = 0; i < np; i++) { const k = i / (np - 1); puffs.push([cx + (k - 0.5) * cs * np * 0.75, cy - Math.sin(k * Math.PI) * cs * rng.range(0.4, 0.9), cs * rng.range(0.55, 1.05) * (0.6 + Math.sin(k * Math.PI) * 0.5)]); }
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, w, cy + cs * 0.25); ctx.clip();
+        for (const [x, y, r] of puffs) {
+          const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r);
+          g.addColorStop(0, 'rgba(255,255,255,0.98)'); g.addColorStop(0.7, 'rgba(255,255,255,0.95)'); g.addColorStop(1, C.rgba(C.lerp(cloudShade, [255, 255, 255], 0.5), 0.95));
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+      }
+      const n = p.hills;
+      const off = rng.range(0, 99);
+      const ridges = [];
+      for (let L = 0; L < n; L++) {
+        const k = L / (n - 1);
+        const base = h * (0.45 + 0.5 * Math.pow(k, 0.85));
+        const amp = u * (0.06 + 0.06 * k);
+        const pts = [];
+        for (let i = 0; i <= 160; i++) {
+          const x = (i / 160) * w;
+          pts.push([x, base - amp * (0.5 + 0.6 * noise.fbm2((x / u) * (0.9 - k * 0.3) + off + L * 4.7, L, 2))]);
+        }
+        ridges.push(pts);
+        const col = C.lerp(C.lerp(hl[L % hl.length], sky[2], 0.45 * (1 - k)), hl[L % hl.length], k);
+        const g = ctx.createLinearGradient(0, base - amp, 0, base + u * 0.25);
+        g.addColorStop(0, C.rgba(C.lerp(col, [255, 255, 240], 0.15))); g.addColorStop(1, C.rgba(C.mul(col, 0.8)));
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        // crop rows that follow the hill's curve
+        if (p.rows > 0 && k > 0.2 && rng.chance(0.75)) {
+          ctx.save(); ctx.beginPath(); ctx.moveTo(0, h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.clip();
+          ctx.strokeStyle = C.rgba(C.mul(C.lerp(hex(lk.rows), col, 0.3), 1), 0.35 * p.rows);
+          ctx.lineWidth = Math.max(1, u * 0.003 * (0.5 + k));
+          const gap = u * 0.012 * (0.5 + k * 1.5);
+          for (let r = 1; r < 40; r++) {
+            ctx.beginPath();
+            pts.forEach((q, i) => { const y = q[1] + r * gap * (1 + r * 0.04); i ? ctx.lineTo(q[0], y) : ctx.moveTo(q[0], y); });
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        // trees on the ridge: cypress and round trees with soft shadows
+        if (p.trees > 0 && k > 0.15) {
+          const cnt = Math.round(rng.int(2, 10) * p.trees * t.aspect * (0.4 + k));
+          for (let i = 0; i < cnt; i++) {
+            const idx = rng.int(5, 155);
+            const [x, y] = pts[idx];
+            const s = u * 0.06 * (0.35 + k * 0.9);
+            const tc = C.lerp(hex(lk.tree), col, 0.35 * (1 - k));
+            ctx.fillStyle = C.rgba(tc);
+            if (rng.chance(0.55)) { ctx.beginPath(); ctx.ellipse(x, y - s * 1.3, s * 0.28, s * 1.4, 0, 0, TAU); ctx.fill(); }
+            else { ctx.beginPath(); ctx.arc(x, y - s * 0.7, s * 0.55, 0, TAU); ctx.fill(); ctx.fillRect(x - s * 0.06, y - s * 0.4, s * 0.12, s * 0.45); }
+          }
+        }
+        await t.job.yield();
+      }
+      // a winding road on the nearest hills
+      if (p.road) {
+        const last = ridges[n - 1];
+        ctx.strokeStyle = C.rgba(hex(lk.road), 0.9);
+        ctx.lineCap = 'round';
+        const startX = w * rng.range(0.3, 0.7);
+        let x = startX, y = h + u * 0.02;
+        const pts = [];
+        const endIdx = Math.round((rng.range(0.2, 0.8)) * 160);
+        const target = ridges[Math.max(1, n - 3)][endIdx];
+        for (let i = 0; i <= 40; i++) {
+          const k = i / 40;
+          pts.push([x + Math.sin(k * 7 + off) * u * 0.12 * (1 - k) + (target[0] - x) * k, y + (target[1] + u * 0.01 - y) * Math.pow(k, 0.8)]);
+        }
+        for (let i = 1; i < pts.length; i++) {
+          const k = i / pts.length;
+          ctx.lineWidth = u * 0.03 * (1 - k * 0.9);
+          ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke();
+        }
+        void last;
+      }
+      if (p.flowers) {
+        for (let i = 0; i < 500 * t.aspect; i++) {
+          const x = rng.random() * w, y = h - Math.pow(rng.random(), 2) * h * 0.18;
+          const s = u * 0.004 * (0.4 + (y / h - 0.8) * 5);
+          ctx.fillStyle = C.rgba(hex(lk.flower), rng.range(0.6, 1)); ctx.beginPath(); ctx.arc(x, y, Math.max(0.6, s), 0, TAU); ctx.fill();
+        }
+      }
+      A.draw.paper(ctx, t, 0.4);
+    },
+  });
+})();
+
+</script>
+<script>
+/* Aether — artistic effects that can be applied to any style */
+(function () {
+  'use strict';
+  const A = window.Aether, C = A.color;
+  const TAU = Math.PI * 2;
+
+  /** Downscaled copy of the canvas as raw RGBA, for sampling colours and gradients cheaply. */
+  function sampleGrid(src, gw, gh) {
+    const c = document.createElement('canvas'); c.width = gw; c.height = gh;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    // step down in halves for a cleaner average
+    let cur = src, cw = src.width, ch = src.height;
+    while (cw / 2 > gw * 1.5 && ch / 2 > gh * 1.5) {
+      const t = document.createElement('canvas'); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2);
+      t.getContext('2d').drawImage(cur, 0, 0, t.width, t.height);
+      cur = t; cw = t.width; ch = t.height;
+    }
+    x.drawImage(cur, 0, 0, gw, gh);
+    const d = x.getImageData(0, 0, gw, gh).data;
+    return {
+      w: gw, h: gh, d,
+      at(i, j) { i = Math.max(0, Math.min(gw - 1, i | 0)); j = Math.max(0, Math.min(gh - 1, j | 0)); const k = (j * gw + i) * 4; return [d[k], d[k + 1], d[k + 2]]; },
+      lum(i, j) { const c = this.at(i, j); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; },
+      canvas: c,
+    };
+  }
+  function snapshot(ctx) { const c = document.createElement('canvas'); c.width = ctx.canvas.width; c.height = ctx.canvas.height; c.getContext('2d').drawImage(ctx.canvas, 0, 0); return c; }
+
+  const E = (A.effects = {});
+
+  /* ---------- Pixel art: chunky pixels, limited colours, ordered dithering ---------- */
+  E.pixel = {
+    label: 'Pixel art',
+    async apply(ctx, w, h, amt) {
+      const u = Math.min(w, h);
+      const block = Math.max(2, u * (0.004 + amt * 0.016));
+      const gw = Math.max(8, Math.round(w / block)), gh = Math.max(8, Math.round(h / block));
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      const levels = Math.round(7 - amt * 3);
+      const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      const c = g.canvas.getContext('2d');
+      const id = c.getImageData(0, 0, gw, gh);
+      const d = id.data;
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+        const k = (j * gw + i) * 4;
+        const th = (bayer[(j % 4) * 4 + (i % 4)] / 16 - 0.5) * (255 / levels);
+        for (let ch = 0; ch < 3; ch++) {
+          const v = d[k + ch] + th;
+          d[k + ch] = Math.max(0, Math.min(255, Math.round((v / 255) * (levels - 1)) * (255 / (levels - 1))));
+        }
+      }
+      c.putImageData(id, 0, 0);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(g.canvas, 0, 0, w, h);
+      ctx.restore();
+    },
+  };
+
+  /* ---------- Halftone: CMYK dot screens on paper ---------- */
+  E.halftone = {
+    label: 'Halftone',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const cell = Math.max(3, u * (0.005 + amt * 0.02));
+      const g = sampleGrid(ctx.canvas, Math.max(8, Math.round(w / cell * 2)), Math.max(8, Math.round(h / cell * 2)));
+      ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'multiply';
+      const screens = [
+        { ang: 15, col: 'rgb(0,174,239)', f: (c) => 1 - c[0] / 255 },
+        { ang: 75, col: 'rgb(236,0,140)', f: (c) => 1 - c[1] / 255 },
+        { ang: 0, col: 'rgb(255,236,0)', f: (c) => 1 - c[2] / 255 },
+        { ang: 45, col: 'rgb(35,31,32)', f: (c) => Math.max(0, Math.min(1 - c[0] / 255, 1 - c[1] / 255, 1 - c[2] / 255) - 0.15) * 1.2 },
+      ];
+      const diag = Math.hypot(w, h);
+      for (const s of screens) {
+        const a = (s.ang * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+        ctx.fillStyle = s.col;
+        const n = Math.ceil(diag / cell) + 2;
+        for (let j = -n / 2; j < n / 2; j++) {
+          ctx.beginPath();
+          for (let i = -n / 2; i < n / 2; i++) {
+            const lx = i * cell, ly = j * cell;
+            const x = w / 2 + lx * ca - ly * sa, y = h / 2 + lx * sa + ly * ca;
+            if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
+            const c = g.at((x / w) * g.w, (y / h) * g.h);
+            let v = s.f(c);
+            if (v <= 0.02) continue;
+            const r = cell * 0.62 * Math.sqrt(Math.min(1, v));
+            ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU);
+          }
+          ctx.fill();
+        }
+        await job.yield();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  };
+
+  /* ---------- Poster / screen print: flat tones, slight misregistration ---------- */
+  E.poster = {
+    label: 'Screen print',
+    async apply(ctx, w, h, amt, rng) {
+      const u = Math.min(w, h);
+      const gw = Math.max(16, Math.round(w / Math.max(1.5, u * 0.0018))), gh = Math.max(16, Math.round(h / Math.max(1.5, u * 0.0018)));
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      // soften so flat areas form
+      const soft = sampleGrid(g.canvas, Math.max(8, Math.round(gw / (2 + amt * 3))), Math.max(8, Math.round(gh / (2 + amt * 3))));
+      const c = g.canvas.getContext('2d');
+      c.imageSmoothingEnabled = true; c.drawImage(soft.canvas, 0, 0, gw, gh);
+      const id = c.getImageData(0, 0, gw, gh), d = id.data;
+      const levels = Math.round(5 - amt * 2);
+      for (let k = 0; k < d.length; k += 4) {
+        for (let ch = 0; ch < 3; ch++) d[k + ch] = Math.round((d[k + ch] / 255) * (levels - 1)) * (255 / (levels - 1));
+      }
+      c.putImageData(id, 0, 0);
+      ctx.fillStyle = '#f4efe4'; ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      // two offset impressions for a hand-pulled print feel
+      const off = u * 0.002;
+      ctx.globalAlpha = 0.9; ctx.drawImage(g.canvas, -off, off * 0.6, w, h);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.35; ctx.drawImage(g.canvas, off, -off * 0.4, w, h);
+      ctx.restore();
+      A.draw.paper(ctx, { w, h, u, rng }, 0.9);
+    },
+  };
+
+  /* ---------- Mosaic: square tiles with grout ---------- */
+  E.mosaic = {
+    label: 'Mosaic',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const cell = Math.max(4, u * (0.008 + amt * 0.025));
+      const gw = Math.ceil(w / cell), gh = Math.ceil(h / cell);
+      const g = sampleGrid(ctx.canvas, gw, gh);
+      ctx.fillStyle = '#2a2622'; ctx.fillRect(0, 0, w, h);
+      const gap = cell * 0.09;
+      for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+          const c = C.mul(g.at(i, j), rng.range(0.9, 1.08));
+          const x = i * cell + gap / 2 + rng.range(-1, 1) * gap * 0.4, y = j * cell + gap / 2 + rng.range(-1, 1) * gap * 0.4;
+          const s = cell - gap;
+          ctx.save(); ctx.translate(x + s / 2, y + s / 2); ctx.rotate(rng.range(-0.05, 0.05));
+          const gr = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+          gr.addColorStop(0, C.rgba(C.lerp(c, [255, 255, 255], 0.12))); gr.addColorStop(1, C.rgba(C.mul(c, 0.88)));
+          ctx.fillStyle = gr; ctx.fillRect(-s / 2, -s / 2, s, s);
+          ctx.restore();
+        }
+        if (j % 20 === 0) await job.yield();
+      }
+    },
+  };
+
+  /* ---------- Oil paint: layered, oriented brush strokes ---------- */
+  E.oil = {
+    label: 'Oil paint',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const src = snapshot(ctx);
+      const gw = Math.max(32, Math.round(w / Math.max(1, u * 0.002))), gh = Math.max(32, Math.round(h / Math.max(1, u * 0.002)));
+      const g = sampleGrid(src, gw, gh);
+      const blurG = sampleGrid(src, Math.max(16, Math.round(gw / 6)), Math.max(16, Math.round(gh / 6)));
+      // stroke direction: perpendicular to the luminance gradient of a blurred copy
+      const dir = (x, y) => {
+        const i = (x / w) * blurG.w, j = (y / h) * blurG.h;
+        const gx = blurG.lum(i + 1, j) - blurG.lum(i - 1, j), gy = blurG.lum(i, j + 1) - blurG.lum(i, j - 1);
+        if (Math.abs(gx) + Math.abs(gy) < 0.004) return null;
+        return Math.atan2(gy, gx) + Math.PI / 2;
+      };
+      const noise = A.makeNoise(rng.random);
+      const passes = [0.05, 0.026, 0.014, 0.008].map((s) => s * (0.6 + amt * 1.1));
+      ctx.lineCap = 'round';
+      let n = 0;
+      for (let pi = 0; pi < passes.length; pi++) {
+        const size = u * passes[pi];
+        const step = size * 0.7;
+        for (let y = -step; y < h + step; y += step) {
+          for (let x = -step; x < w + step; x += step) {
+            const px = x + rng.range(-0.5, 0.5) * step, py = y + rng.range(-0.5, 0.5) * step;
+            const c0 = g.at((px / w) * g.w, (py / h) * g.h);
+            // later passes only repaint where detail is needed
+            if (pi > 0) {
+              const cb = blurG.at((px / w) * blurG.w, (py / h) * blurG.h);
+              const diff = Math.abs(c0[0] - cb[0]) + Math.abs(c0[1] - cb[1]) + Math.abs(c0[2] - cb[2]);
+              if (diff < 18 * pi && rng.chance(0.75)) continue;
+            }
+            let a = dir(px, py);
+            if (a === null) a = noise.n2(px / u * 3, py / u * 3) * Math.PI;
+            const len = size * rng.range(1.2, 2.6);
+            const bend = rng.range(-0.25, 0.25);
+            const col = C.mul(c0, rng.range(0.94, 1.06));
+            const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
+            const nx = -Math.sin(a) * len * bend, ny = Math.cos(a) * len * bend;
+            ctx.strokeStyle = C.rgba(col, 0.92);
+            ctx.lineWidth = size * rng.range(0.55, 0.85);
+            ctx.beginPath(); ctx.moveTo(px - dx, py - dy); ctx.quadraticCurveTo(px + nx, py + ny, px + dx, py + dy); ctx.stroke();
+            // impasto highlight along one edge of the stroke
+            ctx.strokeStyle = C.rgba(C.lerp(col, [255, 255, 255], 0.35), 0.18);
+            ctx.lineWidth = size * 0.12;
+            const hx = -Math.sin(a) * size * 0.22, hy = Math.cos(a) * size * 0.22;
+            ctx.beginPath(); ctx.moveTo(px - dx - hx, py - dy - hy); ctx.quadraticCurveTo(px + nx - hx, py + ny - hy, px + dx - hx, py + dy - hy); ctx.stroke();
+            if (++n % 3000 === 0) { await job.yield(); if (job.cancelled()) return; }
+          }
+        }
+      }
+      // canvas weave
+      ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = 0.12;
+      const t = document.createElement('canvas'); t.width = t.height = 8; const tc = t.getContext('2d');
+      tc.fillStyle = '#808080'; tc.fillRect(0, 0, 8, 8); tc.fillStyle = '#b0b0b0'; tc.fillRect(0, 0, 4, 4); tc.fillRect(4, 4, 4, 4);
+      const pat = ctx.createPattern(t, 'repeat'); if (pat.setTransform) pat.setTransform(new DOMMatrix().scale(Math.max(0.5, u / 1400)));
+      ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h); ctx.restore();
+    },
+  };
+
+  /* ---------- Pencil sketch: edges and cross-hatching on paper ---------- */
+  E.sketch = {
+    label: 'Pencil sketch',
+    async apply(ctx, w, h, amt, rng, job) {
+      const u = Math.min(w, h);
+      const src = snapshot(ctx);
+      const gw = Math.max(32, Math.round(w / Math.max(1, u * 0.0025))), gh = Math.max(32, Math.round(h / Math.max(1, u * 0.0025)));
+      const g = sampleGrid(src, gw, gh);
+      // normalise contrast
+      let lo = 1, hi = 0;
+      for (let k = 0; k < g.d.length; k += 16) { const l = (0.2126 * g.d[k] + 0.7152 * g.d[k + 1] + 0.0722 * g.d[k + 2]) / 255; lo = Math.min(lo, l); hi = Math.max(hi, l); }
+      const L = (x, y) => (g.lum((x / w) * g.w, (y / h) * g.h) - lo) / Math.max(0.05, hi - lo);
+      ctx.fillStyle = '#f5f1e8'; ctx.fillRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      const sp = u * (0.006 + amt * 0.008);
+      const layers = [{ th: 0.78, ang: 0.8 }, { th: 0.58, ang: -0.8 }, { th: 0.38, ang: 0.1 }, { th: 0.2, ang: 1.6 }];
+      const seg = sp * 1.2;
+      for (const layer of layers) {
+        const ca = Math.cos(layer.ang), sa = Math.sin(layer.ang);
+        const diag = Math.hypot(w, h);
+        ctx.strokeStyle = 'rgba(40,38,36,0.55)';
+        ctx.lineWidth = Math.max(0.6, u * 0.0009);
+        for (let o = -diag / 2; o < diag / 2; o += sp) {
+          let drawing = false;
+          ctx.beginPath();
+          for (let s = -diag / 2; s < diag / 2; s += seg) {
+            const x = w / 2 + s * ca - o * sa + rng.range(-0.3, 0.3) * sp * 0.3, y = h / 2 + s * sa + o * ca;
+            const inside = x >= 0 && y >= 0 && x < w && y < h && L(x, y) < layer.th + rng.range(-0.04, 0.04);
+            if (inside) { if (!drawing) { ctx.moveTo(x, y); drawing = true; } else ctx.lineTo(x, y); }
+            else drawing = false;
+          }
+          ctx.stroke();
+        }
+        await job.yield(); if (job.cancelled()) return;
+      }
+      // contour edges
+      ctx.strokeStyle = 'rgba(25,24,22,0.7)';
+      ctx.lineWidth = Math.max(0.8, u * 0.0013);
+      const st = Math.max(1, Math.round(g.w / 500));
+      ctx.beginPath();
+      for (let j = 1; j < g.h - 1; j += st) for (let i = 1; i < g.w - 1; i += st) {
+        const gx = g.lum(i + 1, j) - g.lum(i - 1, j), gy = g.lum(i, j + 1) - g.lum(i, j - 1);
+        const m = Math.hypot(gx, gy);
+        if (m > 0.12 - amt * 0.05) {
+          const x = (i / g.w) * w, y = (j / g.h) * h, a = Math.atan2(gy, gx) + Math.PI / 2, l = (w / g.w) * st * 1.4;
+          ctx.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+        }
+      }
+      ctx.stroke();
+      A.draw.paper(ctx, { w, h, u, rng }, 1);
+    },
+  };
+
+  A.effectList = [{ id: 'none', label: 'None' }].concat(Object.keys(E).map((k) => ({ id: k, label: E[k].label })));
+  A.applyEffect = async function (ctx, w, h, fx, rng, job) {
+    const e = fx && fx.effect && E[fx.effect];
+    if (!e) return;
+    await e.apply(ctx, w, h, fx.effectAmt === undefined ? 0.5 : fx.effectAmt, rng, job);
+  };
+})();
+
+</script>
+<script>
 /* Aether — user interface */
 (function () {
   'use strict';
@@ -3282,7 +4173,7 @@ void main(){
   };
 
   const S = {
-    cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2 },
+    cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 },
     format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
@@ -3413,6 +4304,11 @@ void main(){
     $('filetypes').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.filetype = b.dataset.v; store.set('filetype', S.filetype); buildSizeControls(); };
   }
   function syncFx() {
+    if (!S.fx.effect) S.fx.effect = 'none';
+    if (S.fx.effectAmt === undefined) S.fx.effectAmt = 0.5;
+    $('effects').innerHTML = A.effectList.map((e) => `<button class="chip" data-v="${e.id}" aria-pressed="${e.id === S.fx.effect}">${e.label}</button>`).join('');
+    $('effAmtWrap').hidden = S.fx.effect === 'none';
+    $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
     $('oGrain').textContent = Math.round(S.fx.grain * 100) + '%';
     $('oVig').textContent = Math.round(S.fx.vignette * 100) + '%';
@@ -3560,7 +4456,7 @@ void main(){
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {});
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx();
     $('seed').value = S.seed;
@@ -3570,6 +4466,8 @@ void main(){
   function surprise() {
     const r = A.rng(A.newSeed());
     const g = r.pick(A.generators.filter((g) => GL_OK || !g.gl));
+    S.fx.effect = r.chance(0.15) ? r.pick(A.effectList.slice(1)).id : 'none';
+    S.fx.effectAmt = +r.range(0.25, 0.75).toFixed(2);
     selectGen(g.id, { newSeed: true, params: A.randomParams(g, r) });
   }
   function updateHash() {
@@ -3637,7 +4535,9 @@ void main(){
   $('controls').addEventListener('input', onControl);
   $('controls').addEventListener('change', (e) => { if (e.target.type === 'range') onControl(e); });
   $('controls').addEventListener('click', (e) => { if (e.target.closest('[data-v]')) onControl(e); });
-  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('btnReset').onclick = () => { S.params = A.resolveParams(S.gen, {}); S.fx = Object.assign({ grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 }, S.gen.fx || {}); buildControls(); syncFx(); scheduleRender(0, true); };
+  $('effects').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx.effect = b.dataset.v; syncFx(); scheduleRender(0, true); };
+  $('fxAmt').oninput = (e) => { S.fx.effectAmt = +e.target.value; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%'; scheduleRender(250); };
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;
