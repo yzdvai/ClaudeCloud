@@ -387,7 +387,7 @@ void main(){
         }
       }
       // sun / moon with glow
-      const sx = w * rng.range(0.2, 0.8), sy = H * rng.range(0.25, 0.5), sr = u * rng.range(0.04, 0.08);
+      const sx = w * rng.range(0.2, 0.8), sy = H * rng.range(0.16, 0.3), sr = u * rng.range(0.04, 0.08);
       const sunC = C.hex(lk.sun);
       let g = ctx.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 9);
       g.addColorStop(0, C.rgba(sunC, 0.55)); g.addColorStop(0.3, C.rgba(sunC, 0.12)); g.addColorStop(1, C.rgba(sunC, 0));
@@ -492,7 +492,8 @@ vec3 auroraAt(vec2 uv){
     float fade = exp(-max(dy, 0.) / hgt);
     float rays = 0.35 + 0.65 * smoothstep(-0.25, 0.45, fbm(vec2(sx * 34. + dy * 3., fc * 9. + uTime * 0.25), 4));
     float fine = 0.7 + 0.3 * gnoise(vec2(sx * 90., dy * 2.));
-    float bright = 0.15 + 1.4 * smoothstep(-0.25, 0.35, fbm(vec2(sx * 1.4 + 3., fc * 1.7), 4));
+    // curtains come and go along their length: bright folds separated by dark gaps
+    float bright = 1.7 * pow(smoothstep(-0.1, 0.45, fbm(vec2(sx * 1.1 + 3., fc * 1.7), 4)), 1.6);
     vec3 col = mix(uA1, uA2, smoothstep(0.0, hgt * 1.4, dy));
     col = mix(col, uA3, smoothstep(hgt * 1.2, hgt * 3., dy) * 0.8);
     float lowGlow = exp(-max(dy, 0.) / 0.012) * 0.6;
@@ -536,7 +537,7 @@ void main(){
     fx: { grain: 0.15, vignette: 0.25 },
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(AURORA_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
-      P.range('int', 'Intensity', 0.3, 2, 1.1),
+      P.range('int', 'Intensity', 0.3, 2.2, 1.35),
       P.range('curtains', 'Curtains', 1, 4, 3, 1),
       P.range('height', 'Height', 0.5, 2, 1),
       P.range('stars', 'Stars', 0, 2, 1),
