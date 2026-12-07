@@ -6359,6 +6359,105 @@ void main(){
   });
 })();
 
+/* ============================ FIREWORKS ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const SHOWS = {
+    'Festival': ['#ff4d6d', '#ffd166', '#06d6a0', '#4cc9f0', '#ffffff', '#f72585'],
+    'Gold & silver': ['#ffd27a', '#fff1c9', '#ffffff', '#ffb347', '#e8e8e8'],
+    'Blue & white': ['#4cc9f0', '#ffffff', '#3a86ff', '#bde0fe', '#a0c4ff'],
+    'Red & gold': ['#ff3b3b', '#ffd166', '#ff7b00', '#fff1c9'],
+    'Neon': ['#ff2bd6', '#00f0ff', '#b6ff5c', '#ffe66d', '#8a5cff'],
+  };
+  function burst(ctx, rng, x, y, r, cols, kind, fade) {
+    const n = kind === 'willow' ? 70 : kind === 'ring' ? 60 : 110;
+    const c1 = rng.pick(cols), c2 = rng.pick(cols);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rng.range(-0.04, 0.04);
+      const rr = kind === 'ring' ? r : r * Math.pow(rng.random(), 0.35);
+      const droop = kind === 'willow' ? r * 0.55 : r * 0.12;
+      const ex = x + Math.cos(a) * rr, ey = y + Math.sin(a) * rr * 0.92 + droop * Math.pow(rr / r, 2);
+      const g = ctx.createLinearGradient(x, y, ex, ey);
+      const col = rng.chance(0.5) ? c1 : c2;
+      g.addColorStop(0, C.rgba(col, 0)); g.addColorStop(0.6, C.rgba(col, 0.35 * fade)); g.addColorStop(1, C.rgba(C.lerp(col, [255, 255, 255], 0.5), 0.95 * fade));
+      ctx.strokeStyle = g; ctx.lineWidth = Math.max(0.8, r * 0.012);
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * rr * 0.15, y + Math.sin(a) * rr * 0.15);
+      ctx.quadraticCurveTo(x + Math.cos(a) * rr * 0.7, y + Math.sin(a) * rr * 0.65, ex, ey); ctx.stroke();
+      // sparkle at the tip
+      ctx.fillStyle = C.rgba([255, 255, 255], 0.9 * fade); ctx.beginPath(); ctx.arc(ex, ey, Math.max(0.8, r * 0.012), 0, TAU); ctx.fill();
+      if (kind === 'crackle' && rng.chance(0.4)) for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(ex + rng.gauss(0, r * 0.05), ey + rng.gauss(0, r * 0.05), Math.max(0.6, r * 0.006), 0, TAU); ctx.fill(); }
+    }
+    // glowing core
+    const cg = ctx.createRadialGradient(x, y, 0, x, y, r * 0.9);
+    cg.addColorStop(0, C.rgba(C.lerp(c1, [255, 255, 255], 0.6), 0.45 * fade)); cg.addColorStop(1, C.rgba(c1, 0));
+    ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, TAU); ctx.fill();
+  }
+  A.register({
+    animated: true,
+    id: 'fireworks', name: 'Fireworks', category: 'Abstract', blurb: 'Bursts of light over the water',
+    fx: { grain: 0.12, vignette: 0.3, glow: 0.5 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SHOWS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('count', 'Bursts', 3, 16, 8, 1),
+      P.range('size', 'Size', 0.5, 1.6, 1),
+      P.toggle('city', 'City skyline', true),
+      P.toggle('water', 'Reflection', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const cols = SHOWS[rng.or(p.look, rng.pick(Object.keys(SHOWS)), p.look)].map(C.hex);
+      const hy = p.water ? h * 0.68 : h * 0.86;
+      const sky = ctx.createLinearGradient(0, 0, 0, hy);
+      sky.addColorStop(0, '#02030a'); sky.addColorStop(1, '#141a33');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, hy + 1);
+      for (let i = 0; i < 250 * t.aspect; i++) { ctx.fillStyle = `rgba(255,255,255,${rng.range(0.1, 0.6)})`; ctx.beginPath(); ctx.arc(rng.random() * w, rng.random() * hy * 0.8, u * 0.0008, 0, TAU); ctx.fill(); }
+      // smoke haze lit by the show
+      for (let i = 0; i < 6; i++) {
+        const x = rng.random() * w, y = hy * rng.range(0.35, 0.8), r = u * rng.range(0.2, 0.45);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, C.rgba(C.lerp(rng.pick(cols), [120, 120, 140], 0.6), 0.12)); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+      }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const kinds = ['peony', 'peony', 'willow', 'ring', 'crackle'];
+      for (let i = 0; i < p.count; i++) {
+        const x = w * rng.range(0.08, 0.92), y = hy * rng.range(0.15, 0.7), r = u * rng.range(0.08, 0.2) * p.size;
+        const kind = rng.pick(kinds);
+        // in live mode each burst blooms and fades on its own cycle
+        const period = 3 + (i % 4) * 0.7, phase = rng.random() * period;
+        let fade = 1, grow = 1;
+        if (t.time) { const ph = ((t.time + phase) % period) / period; grow = Math.min(1, ph * 4); fade = ph < 0.25 ? 1 : Math.max(0, 1 - (ph - 0.25) / 0.6); }
+        if (fade > 0.01) burst(ctx, rng.fork('b' + i), x, y + (1 - grow) * r * 0.3, r * (0.3 + 0.7 * grow), cols, kind, fade);
+        // rising trail below the burst
+        ctx.strokeStyle = C.rgba(rng.pick(cols), 0.25 * fade); ctx.lineWidth = Math.max(0.8, u * 0.0015);
+        ctx.beginPath(); ctx.moveTo(x + rng.range(-1, 1) * u * 0.02, hy); ctx.quadraticCurveTo(x, (hy + y) / 2, x, y + r * 0.2); ctx.stroke();
+      }
+      ctx.restore();
+      if (p.city) {
+        let x = 0;
+        ctx.fillStyle = '#04050a';
+        while (x < w) {
+          const bw = u * rng.range(0.02, 0.06), bh = u * rng.range(0.03, 0.14) * (rng.chance(0.1) ? 2 : 1);
+          ctx.fillRect(x, hy - bh, bw, bh + 1);
+          for (let wy = hy - bh + bw * 0.2; wy < hy - bw * 0.1; wy += bw * 0.25) for (let wx = x + bw * 0.15; wx < x + bw * 0.85; wx += bw * 0.22) if (rng.chance(0.3)) { ctx.fillStyle = 'rgba(255,210,140,0.75)'; ctx.fillRect(wx, wy, bw * 0.08, bw * 0.1); ctx.fillStyle = '#04050a'; }
+          x += bw + u * rng.range(0, 0.006);
+        }
+      }
+      if (p.water) {
+        const rh = h - hy;
+        ctx.fillStyle = '#03040a'; ctx.fillRect(0, hy, w, rh);
+        ctx.save(); ctx.translate(0, hy * 2); ctx.scale(1, -1); ctx.globalAlpha = 0.45;
+        ctx.drawImage(ctx.canvas, 0, hy - rh, w, rh, 0, hy - rh, w, rh);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(3,4,10,0.35)';
+        for (let y = hy; y < h; y += Math.max(2, u * 0.004)) ctx.fillRect(0, y, w, Math.max(1, u * 0.0015));
+      }
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -6825,6 +6924,7 @@ void main(){
     zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
     ridgelines: 'ridgeline ridgelines lines line-art waveform pulsar minimal-lines stacked-lines',
     reef: 'reef coral corals coral-reef anemone tropical-fish snorkel aquarium',
+    fireworks: 'fireworks firework new-year celebration party festival fourth-of-july diwali',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

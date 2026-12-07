@@ -51,6 +51,7 @@
     zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
     ridgelines: 'ridgeline ridgelines lines line-art waveform pulsar minimal-lines stacked-lines',
     reef: 'reef coral corals coral-reef anemone tropical-fish snorkel aquarium',
+    fireworks: 'fireworks firework new-year celebration party festival fourth-of-july diwali',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
