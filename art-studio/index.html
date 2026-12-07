@@ -7,7 +7,7 @@
 <meta name="description" content="Make high-quality wallpapers and art: space, landscapes and artistic drawings, generated in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: a calm gallery studio — the artwork is the loudest thing on screen.
@@ -48,6 +48,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-s
 h2:first-child{margin-top:2px}
 .adjh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px}.adjh h2{margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghost.sm{min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}.ghost.sm svg{width:17px;height:17px}
 .adjbtns{display:flex;gap:18px;flex-wrap:wrap}
+textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:8px 10px;font:inherit;font-size:15px;resize:vertical}
 details.colors{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:0 12px}details.colors summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font-size:14px}details.colors[open]{padding-bottom:4px}
 .ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
 .askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
@@ -251,6 +252,13 @@ dialog.opts{width:min(1100px,96vw)}
       <div class="ctl"><label for="fxContrast">Contrast <output id="oContrast"></output></label><input type="range" id="fxContrast" min="-1" max="1" step="0.01"></div>
       <div class="ctl"><label for="fxSat">Saturation <output id="oSat"></output></label><input type="range" id="fxSat" min="-1" max="1" step="0.01"></div>
       <div class="ctl"><label for="fxWarm">Warmth <output id="oWarm"></output></label><input type="range" id="fxWarm" min="-1" max="1" step="0.01"></div>
+    </details>
+    <details class="colors" id="textBox"><summary>Add text</summary>
+      <div class="ctl"><label for="txt">Text</label><textarea id="txt" rows="2" maxlength="200" placeholder="A quote, a name, a date…"></textarea></div>
+      <div class="ctl"><div class="lb">Font</div><div class="chips" id="txtFont"></div></div>
+      <div class="ctl"><div class="lb">Position</div><div class="chips" id="txtPos"></div></div>
+      <div class="ctl"><label for="txtSize">Size <output id="oTxtSize"></output></label><input type="range" id="txtSize" min="0.02" max="0.16" step="0.005"></div>
+      <div class="ctl"><div class="lb">Color</div><div class="chips" id="txtColor"></div></div>
     </details>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>

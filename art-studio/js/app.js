@@ -187,6 +187,12 @@
     $('effAmtWrap').hidden = S.fx.effect === 'none';
     $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
+    if ($('txt').value !== (S.fx.text || '')) $('txt').value = S.fx.text || '';
+    const chipsFor = (id, key, opts, def) => { $(id).innerHTML = opts.map(([v, l]) => `<button class="chip" data-v="${v}" aria-pressed="${(S.fx[key] || def) === v}">${l}</button>`).join(''); };
+    chipsFor('txtFont', 'textFont', [['serif', 'Serif'], ['sans', 'Sans'], ['script', 'Script'], ['display', 'Bold'], ['mono', 'Mono']], 'serif');
+    chipsFor('txtPos', 'textPos', [['top', 'Top'], ['center', 'Center'], ['bottom', 'Bottom'], ['lock', 'Under clock']], 'center');
+    chipsFor('txtColor', 'textColor', [['light', 'Light'], ['dark', 'Dark']], 'light');
+    $('txtSize').value = S.fx.textSize || 0.06; $('oTxtSize').textContent = Math.round((S.fx.textSize || 0.06) * 1000) / 10 + '%';
     const pm = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
     for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
       const v = S.fx[k] || 0; $('fx' + id).value = v; $('o' + id).textContent = k === 'glow' ? Math.round(v * 100) + '%' : pm(v);
@@ -377,7 +383,7 @@
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0 });
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0, text: S.fx.text || '', textFont: S.fx.textFont, textPos: S.fx.textPos, textSize: S.fx.textSize, textColor: S.fx.textColor });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx(); syncLiveButton(); buildSizeControls();
     $('seed').value = S.seed;
@@ -635,6 +641,11 @@
     $('fx' + id).oninput = (e) => { S.fx[k] = +e.target.value; syncFx(); scheduleRender(160); };
     $('fx' + id).ondblclick = () => { S.fx[k] = 0; syncFx(); scheduleRender(0); };
   }
+  $('txt').oninput = (e) => { S.fx.text = e.target.value; scheduleRender(300); };
+  for (const [id, key] of [['txtFont', 'textFont'], ['txtPos', 'textPos'], ['txtColor', 'textColor']]) {
+    $(id).onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx[key] = b.dataset.v; syncFx(); scheduleRender(0); };
+  }
+  $('txtSize').oninput = (e) => { S.fx.textSize = +e.target.value; $('oTxtSize').textContent = Math.round(S.fx.textSize * 1000) / 10 + '%'; scheduleRender(150); };
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;

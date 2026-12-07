@@ -7,7 +7,7 @@
 <meta name="description" content="Make high-quality wallpapers and art: space, landscapes and artistic drawings, generated in your browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
 <style>
 /*
 VOICE: a calm gallery studio — the artwork is the loudest thing on screen.
@@ -48,6 +48,7 @@ h2{font-size:13px;font-weight:600;color:var(--muted);margin:18px 0 10px;letter-s
 h2:first-child{margin-top:2px}
 .adjh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px}.adjh h2{margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghost.sm{min-height:34px;padding:0 10px;font-size:13px;white-space:nowrap;flex:none}.ghost.sm svg{width:17px;height:17px}
 .adjbtns{display:flex;gap:18px;flex-wrap:wrap}
+textarea{width:100%;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:8px 10px;font:inherit;font-size:15px;resize:vertical}
 details.colors{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;padding:0 12px}details.colors summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font-size:14px}details.colors[open]{padding-bottom:4px}
 .ask{margin:0 0 6px}.lb2{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 8px}
 .askrow{display:flex;gap:6px}.askrow input{flex:1;min-height:44px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:16px}
@@ -251,6 +252,13 @@ dialog.opts{width:min(1100px,96vw)}
       <div class="ctl"><label for="fxContrast">Contrast <output id="oContrast"></output></label><input type="range" id="fxContrast" min="-1" max="1" step="0.01"></div>
       <div class="ctl"><label for="fxSat">Saturation <output id="oSat"></output></label><input type="range" id="fxSat" min="-1" max="1" step="0.01"></div>
       <div class="ctl"><label for="fxWarm">Warmth <output id="oWarm"></output></label><input type="range" id="fxWarm" min="-1" max="1" step="0.01"></div>
+    </details>
+    <details class="colors" id="textBox"><summary>Add text</summary>
+      <div class="ctl"><label for="txt">Text</label><textarea id="txt" rows="2" maxlength="200" placeholder="A quote, a name, a date…"></textarea></div>
+      <div class="ctl"><div class="lb">Font</div><div class="chips" id="txtFont"></div></div>
+      <div class="ctl"><div class="lb">Position</div><div class="chips" id="txtPos"></div></div>
+      <div class="ctl"><label for="txtSize">Size <output id="oTxtSize"></output></label><input type="range" id="txtSize" min="0.02" max="0.16" step="0.005"></div>
+      <div class="ctl"><div class="lb">Color</div><div class="chips" id="txtColor"></div></div>
     </details>
     <div class="ctl"><label for="fxGrain">Film grain <output id="oGrain"></output></label><input type="range" id="fxGrain" min="0" max="1" step="0.01"></div>
     <div class="ctl"><label for="fxVig">Vignette <output id="oVig"></output></label><input type="range" id="fxVig" min="0" max="1" step="0.01"></div>
@@ -773,6 +781,44 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.globalAlpha = Math.min(1, amount * 0.7); ctx.drawImage(b2, 0, 0, w, h);
     ctx.restore();
   }
+  const FONTS = {
+    serif: '600 {s}px "Playfair Display", "Iowan Old Style", Georgia, serif',
+    sans: '600 {s}px Outfit, "Helvetica Neue", Arial, sans-serif',
+    script: 'italic 500 {s}px "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive',
+    mono: '500 {s}px "SF Mono", Menlo, Consolas, monospace',
+    display: '800 {s}px Outfit, Impact, "Arial Black", sans-serif',
+  };
+  A.textFonts = Object.keys(FONTS);
+  function drawText(ctx, w, h, fx) {
+    const text = (fx.text || '').trim();
+    if (!text) return;
+    const u = Math.min(w, h);
+    const size = Math.max(8, u * (fx.textSize || 0.06));
+    const font = FONTS[fx.textFont] || FONTS.serif;
+    ctx.save();
+    ctx.font = font.replace('{s}', size.toFixed(1));
+    if (fx.textFont === 'display') ctx.letterSpacing = (size * 0.04).toFixed(1) + 'px';
+    // wrap to about 80% of the width
+    const maxW = w * 0.8, lines = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        const tryL = line ? line + ' ' + word : word;
+        if (ctx.measureText(tryL).width > maxW && line) { lines.push(line); line = word; } else line = tryL;
+      }
+      lines.push(line);
+    }
+    const lh = size * 1.18, block = lh * lines.length;
+    const pos = fx.textPos || 'center';
+    let y0 = pos === 'top' ? h * 0.12 : pos === 'bottom' ? h * 0.88 - block : pos === 'lock' ? h * 0.3 : (h - block) / 2;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const dark = fx.textColor === 'dark';
+    ctx.fillStyle = dark ? 'rgba(20,18,16,0.92)' : 'rgba(255,255,255,0.95)';
+    ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.04;
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, y0 + i * lh));
+    ctx.restore();
+  }
   A.finish = function (ctx, w, h, fx, rng) {
     colorAdjust(ctx, w, h, fx);
     bloom(ctx, w, h, fx.glow || 0);
@@ -798,6 +844,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
       ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
+    drawText(ctx, w, h, fx);
   };
 
   /* ---------- render pipeline ---------- */
@@ -834,6 +881,10 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.restore();
     if (job.cancelled()) return null;
     const fx = opts.fx || {};
+    if (fx.text && document.fonts && document.fonts.load) {
+      // make sure the chosen web font is ready, or fall back quietly after a moment
+      try { await Promise.race([document.fonts.load('600 40px "Playfair Display"'), document.fonts.load('600 40px Outfit'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* offline: system fonts */ }
+    }
     if (A.applyEffect && fx.effect && fx.effect !== 'none') {
       ctx.save();
       await A.applyEffect(ctx, w, h, fx, rng.fork('effect'), job);
@@ -6958,6 +7009,12 @@ void main(){
     $('effAmtWrap').hidden = S.fx.effect === 'none';
     $('fxAmt').value = S.fx.effectAmt; $('oAmt').textContent = Math.round(S.fx.effectAmt * 100) + '%';
     $('fxGrain').value = S.fx.grain; $('fxVig').value = S.fx.vignette;
+    if ($('txt').value !== (S.fx.text || '')) $('txt').value = S.fx.text || '';
+    const chipsFor = (id, key, opts, def) => { $(id).innerHTML = opts.map(([v, l]) => `<button class="chip" data-v="${v}" aria-pressed="${(S.fx[key] || def) === v}">${l}</button>`).join(''); };
+    chipsFor('txtFont', 'textFont', [['serif', 'Serif'], ['sans', 'Sans'], ['script', 'Script'], ['display', 'Bold'], ['mono', 'Mono']], 'serif');
+    chipsFor('txtPos', 'textPos', [['top', 'Top'], ['center', 'Center'], ['bottom', 'Bottom'], ['lock', 'Under clock']], 'center');
+    chipsFor('txtColor', 'textColor', [['light', 'Light'], ['dark', 'Dark']], 'light');
+    $('txtSize').value = S.fx.textSize || 0.06; $('oTxtSize').textContent = Math.round((S.fx.textSize || 0.06) * 1000) / 10 + '%';
     const pm = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
     for (const [k, id] of [['glow', 'Glow'], ['bright', 'Bright'], ['contrast', 'Contrast'], ['sat', 'Sat'], ['warm', 'Warm']]) {
       const v = S.fx[k] || 0; $('fx' + id).value = v; $('o' + id).textContent = k === 'glow' ? Math.round(v * 100) + '%' : pm(v);
@@ -7148,7 +7205,7 @@ void main(){
     S.gen = g;
     if (seed) S.seed = seed; else if (newSeed) S.seed = A.newSeed();
     S.params = A.resolveParams(g, params || (changed ? {} : S.params));
-    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0 });
+    if (changed) S.fx = Object.assign({ grain: 0.15, vignette: 0.2, glow: 0 }, g.fx || {}, { effect: S.fx.effect || 'none', effectAmt: S.fx.effectAmt === undefined ? 0.5 : S.fx.effectAmt, bright: S.fx.bright || 0, contrast: S.fx.contrast || 0, sat: S.fx.sat || 0, warm: S.fx.warm || 0, text: S.fx.text || '', textFont: S.fx.textFont, textPos: S.fx.textPos, textSize: S.fx.textSize, textColor: S.fx.textColor });
     if (S.cat !== g.category) { S.cat = g.category; buildTabs(); buildCards(); }
     markCards(); buildControls(); syncFx(); syncLiveButton(); buildSizeControls();
     $('seed').value = S.seed;
@@ -7406,6 +7463,11 @@ void main(){
     $('fx' + id).oninput = (e) => { S.fx[k] = +e.target.value; syncFx(); scheduleRender(160); };
     $('fx' + id).ondblclick = () => { S.fx[k] = 0; syncFx(); scheduleRender(0); };
   }
+  $('txt').oninput = (e) => { S.fx.text = e.target.value; scheduleRender(300); };
+  for (const [id, key] of [['txtFont', 'textFont'], ['txtPos', 'textPos'], ['txtColor', 'textColor']]) {
+    $(id).onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; S.fx[key] = b.dataset.v; syncFx(); scheduleRender(0); };
+  }
+  $('txtSize').oninput = (e) => { S.fx.textSize = +e.target.value; $('oTxtSize').textContent = Math.round(S.fx.textSize * 1000) / 10 + '%'; scheduleRender(150); };
   $('fxGrain').oninput = (e) => { S.fx.grain = +e.target.value; syncFx(); scheduleRender(140); };
   $('fxVig').oninput = (e) => { S.fx.vignette = +e.target.value; syncFx(); scheduleRender(140); };
   $('btnNew').onclick = newVariation;

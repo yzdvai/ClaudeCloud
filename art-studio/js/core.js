@@ -471,6 +471,44 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.globalAlpha = Math.min(1, amount * 0.7); ctx.drawImage(b2, 0, 0, w, h);
     ctx.restore();
   }
+  const FONTS = {
+    serif: '600 {s}px "Playfair Display", "Iowan Old Style", Georgia, serif',
+    sans: '600 {s}px Outfit, "Helvetica Neue", Arial, sans-serif',
+    script: 'italic 500 {s}px "Snell Roundhand", "Segoe Script", "Brush Script MT", cursive',
+    mono: '500 {s}px "SF Mono", Menlo, Consolas, monospace',
+    display: '800 {s}px Outfit, Impact, "Arial Black", sans-serif',
+  };
+  A.textFonts = Object.keys(FONTS);
+  function drawText(ctx, w, h, fx) {
+    const text = (fx.text || '').trim();
+    if (!text) return;
+    const u = Math.min(w, h);
+    const size = Math.max(8, u * (fx.textSize || 0.06));
+    const font = FONTS[fx.textFont] || FONTS.serif;
+    ctx.save();
+    ctx.font = font.replace('{s}', size.toFixed(1));
+    if (fx.textFont === 'display') ctx.letterSpacing = (size * 0.04).toFixed(1) + 'px';
+    // wrap to about 80% of the width
+    const maxW = w * 0.8, lines = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      for (const word of para.split(/\s+/)) {
+        const tryL = line ? line + ' ' + word : word;
+        if (ctx.measureText(tryL).width > maxW && line) { lines.push(line); line = word; } else line = tryL;
+      }
+      lines.push(line);
+    }
+    const lh = size * 1.18, block = lh * lines.length;
+    const pos = fx.textPos || 'center';
+    let y0 = pos === 'top' ? h * 0.12 : pos === 'bottom' ? h * 0.88 - block : pos === 'lock' ? h * 0.3 : (h - block) / 2;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const dark = fx.textColor === 'dark';
+    ctx.fillStyle = dark ? 'rgba(20,18,16,0.92)' : 'rgba(255,255,255,0.95)';
+    ctx.shadowColor = dark ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = size * 0.35; ctx.shadowOffsetY = size * 0.04;
+    lines.forEach((l, i) => ctx.fillText(l, w / 2, y0 + i * lh));
+    ctx.restore();
+  }
   A.finish = function (ctx, w, h, fx, rng) {
     colorAdjust(ctx, w, h, fx);
     bloom(ctx, w, h, fx.glow || 0);
@@ -496,6 +534,7 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
       ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
+    drawText(ctx, w, h, fx);
   };
 
   /* ---------- render pipeline ---------- */
@@ -532,6 +571,10 @@ vec3 dither(vec2 fc){ return (hash32(fc + fract(uSeed.xy) * 100.) - 0.5) / 255.;
     ctx.restore();
     if (job.cancelled()) return null;
     const fx = opts.fx || {};
+    if (fx.text && document.fonts && document.fonts.load) {
+      // make sure the chosen web font is ready, or fall back quietly after a moment
+      try { await Promise.race([document.fonts.load('600 40px "Playfair Display"'), document.fonts.load('600 40px Outfit'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* offline: system fonts */ }
+    }
     if (A.applyEffect && fx.effect && fx.effect !== 'none') {
       ctx.save();
       await A.applyEffect(ctx, w, h, fx, rng.fork('effect'), job);
