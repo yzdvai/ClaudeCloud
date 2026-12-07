@@ -1329,7 +1329,8 @@ void main(){
       const ar = t.aspect;
       // composition: planet off-center, partially out of frame for large sizes
       const side = rng.sign();
-      const pc = [side * rng.range(0.05, 0.32) * ar, rng.range(-0.35, 0.15) - (R > 0.5 ? (R - 0.5) * 0.8 : 0)];
+      let pc = [side * rng.range(0.05, 0.32) * ar, rng.range(-0.35, 0.15) - (R > 0.5 ? (R - 0.5) * 0.8 : 0)];
+      if (t.planetAt) pc = t.planetAt(R, side);   // another style can place the planet
       const la = p.light, le = rng.range(0.1, 0.55);
       const L = [Math.cos(la) * Math.cos(le), Math.sin(la) * Math.cos(le), Math.sin(le)];
       const ringsOn = p.rings === 'yes' || (p.rings === 'auto' && (type === 'gas' ? rng.chance(0.75) : rng.chance(0.25)));
@@ -5587,6 +5588,99 @@ void main(){
   });
 })();
 
+/* ============================ ALIEN WORLD ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const WORLDS = {
+    'Violet dunes': { sky: '#2a1450', far: '#6a3a8a', near: '#140a22', glow: '#ff7ad9', plant: '#5affd0' },
+    'Teal moon': { sky: '#062a3a', far: '#1f6a6a', near: '#04121a', glow: '#7affe6', plant: '#ffb35a' },
+    'Crimson': { sky: '#2a0a14', far: '#7a2a2a', near: '#12040a', glow: '#ff8a4a', plant: '#ffe066' },
+    'Ice giant': { sky: '#0a1430', far: '#3a5a8a', near: '#060a18', glow: '#9ad0ff', plant: '#c08aff' },
+  };
+  A.register({
+    id: 'alien', name: 'Alien World', category: 'Space', blurb: 'A giant planet rising over strange lands',
+    fx: { grain: 0.15, vignette: 0.3, glow: 0.35 },
+    params: [
+      P.select('look', 'World', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(WORLDS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('planet', 'Planet size', 0.5, 2, 1),
+      P.range('spires', 'Rock spires', 0, 12, 5, 1),
+      P.range('glow', 'Glowing plants', 0, 1.5, 0.8),
+      P.toggle('suns', 'Twin suns', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = WORLDS[rng.or(p.look, rng.pick(Object.keys(WORLDS)), p.look)];
+      const sky = C.hex(lk.sky), far = C.hex(lk.far), near = C.hex(lk.near), glow = C.hex(lk.glow), plant = C.hex(lk.plant);
+      // the sky: a planet vista, with the planet raised up over the horizon
+      let pSide = 1;
+      const sub = Object.assign({}, t, {
+        planetAt: (R, side) => { pSide = side; return [side * rng.range(0.12, 0.3) * t.aspect, rng.range(0.14, 0.3) - R * 0.1]; },
+      });
+      const planetGen = A.byId('planet');
+      await planetGen.render(ctx, Object.assign(sub, { shade: t.shade }), A.resolveParams(planetGen, { size: p.planet, rings: rng.chance(0.65) ? 'yes' : 'no', stars: 1.2, atmo: 1, moon: rng.chance(0.5) }));
+      // tint the sky toward this world's colour
+      ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = C.rgba(sky, 0.6); ctx.fillRect(0, 0, w, h); ctx.restore();
+      if (p.suns) {
+        for (let i = 0; i < 2; i++) {
+          const x = w * (0.5 - pSide * rng.range(0.15, 0.4)), y = h * rng.range(0.45, 0.56) - i * u * 0.05, r = u * (i ? 0.012 : 0.02);
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r * 14);
+          g.addColorStop(0, C.rgba([255, 250, 240], 1)); g.addColorStop(0.07, C.rgba(glow, 0.6)); g.addColorStop(1, C.rgba(glow, 0));
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(x - r * 14, y - r * 14, r * 28, r * 28); ctx.restore();
+        }
+      }
+      // horizon haze
+      const hz = ctx.createLinearGradient(0, h * 0.45, 0, h * 0.7);
+      hz.addColorStop(0, C.rgba(glow, 0)); hz.addColorStop(1, C.rgba(glow, 0.22));
+      ctx.fillStyle = hz; ctx.fillRect(0, h * 0.45, w, h * 0.3);
+      // layered alien ridges with tall spires and arches
+      const layers = 3;
+      for (let L = 0; L < layers; L++) {
+        const k = L / (layers - 1);
+        const col = C.lerp(far, near, k);
+        const base = h * (0.62 + 0.18 * k);
+        const pts = A.ridge(t, base, u * (0.1 + 0.05 * k), 1.1);
+        ctx.fillStyle = C.rgba(col);
+        ctx.beginPath(); A.draw.smoothPath(ctx, pts, false); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+        const ns = Math.round(p.spires * (0.4 + k * 0.6));
+        for (let i = 0; i < ns; i++) {
+          const idx = rng.int(5, pts.length - 6), [x, y] = pts[idx];
+          const sh = u * rng.range(0.08, 0.3) * (0.5 + k), sw = sh * rng.range(0.08, 0.16);
+          ctx.beginPath(); ctx.moveTo(x - sw, y + 2);
+          ctx.bezierCurveTo(x - sw * 0.6, y - sh * 0.5, x - sw * 0.2 + rng.range(-1, 1) * sw, y - sh * 0.8, x + rng.range(-0.5, 0.5) * sw, y - sh);
+          ctx.bezierCurveTo(x + sw * 0.3, y - sh * 0.7, x + sw * 0.5, y - sh * 0.4, x + sw, y + 2); ctx.closePath(); ctx.fill();
+          // glowing rim on the side facing the horizon light
+          ctx.strokeStyle = C.rgba(glow, 0.25 * (1 - k * 0.5)); ctx.lineWidth = Math.max(1, u * 0.0015); ctx.stroke();
+        }
+        if (k > 0.4 && rng.chance(0.6)) { // a natural arch
+          const idx = rng.int(20, pts.length - 20), [x, y] = pts[idx], aw = u * rng.range(0.12, 0.22), ah = aw * rng.range(0.6, 1.1), th = aw * 0.18;
+          ctx.beginPath(); ctx.moveTo(x - aw / 2 - th, y + 2); ctx.bezierCurveTo(x - aw / 2 - th, y - ah * 1.3, x + aw / 2 + th, y - ah * 1.3, x + aw / 2 + th, y + 2);
+          ctx.lineTo(x + aw / 2, y + 2); ctx.bezierCurveTo(x + aw / 2, y - ah * 0.95, x - aw / 2, y - ah * 0.95, x - aw / 2, y + 2); ctx.closePath(); ctx.fill();
+        }
+        // bioluminescent plants on the nearer ground
+        if (k > 0.3 && p.glow > 0) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          const np = Math.round(55 * p.glow * t.aspect * k);
+          for (let i = 0; i < np; i++) {
+            const idx = rng.int(0, pts.length - 1), [x, y0] = pts[idx];
+            const y = y0 + rng.range(0, h - y0) * 0.6;
+            const r = u * rng.range(0.0015, 0.006) * (0.6 + k);
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r * 4);
+            g.addColorStop(0, C.rgba(C.lerp(plant, [255, 255, 255], 0.4), 0.9)); g.addColorStop(0.25, C.rgba(plant, 0.5)); g.addColorStop(1, C.rgba(plant, 0));
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 4, 0, TAU); ctx.fill();
+            // a stem
+            ctx.strokeStyle = C.rgba(plant, 0.35); ctx.lineWidth = Math.max(0.6, r * 0.3);
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + rng.range(-1, 1) * r * 2, y + r * 4, x, y + r * 8); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        await t.job.yield();
+      }
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -5953,6 +6047,7 @@ void main(){
     starchart: 'star-chart starchart constellation constellations celestial astrology zodiac star-map map-of-the-stars astronomy vintage-map',
     boho: 'boho bohemian retro 70s seventies rainbow arches arch groovy earthy minimalist terracotta',
     clouds: 'clouds cloudy cloudscape sky dreamy pastel-sky cotton-candy heaven fluffy',
+    alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

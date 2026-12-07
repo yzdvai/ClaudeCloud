@@ -455,7 +455,8 @@ void main(){
       const ar = t.aspect;
       // composition: planet off-center, partially out of frame for large sizes
       const side = rng.sign();
-      const pc = [side * rng.range(0.05, 0.32) * ar, rng.range(-0.35, 0.15) - (R > 0.5 ? (R - 0.5) * 0.8 : 0)];
+      let pc = [side * rng.range(0.05, 0.32) * ar, rng.range(-0.35, 0.15) - (R > 0.5 ? (R - 0.5) * 0.8 : 0)];
+      if (t.planetAt) pc = t.planetAt(R, side);   // another style can place the planet
       const la = p.light, le = rng.range(0.1, 0.55);
       const L = [Math.cos(la) * Math.cos(le), Math.sin(la) * Math.cos(le), Math.sin(le)];
       const ringsOn = p.rings === 'yes' || (p.rings === 'auto' && (type === 'gas' ? rng.chance(0.75) : rng.chance(0.25)));

@@ -44,6 +44,7 @@
     starchart: 'star-chart starchart constellation constellations celestial astrology zodiac star-map map-of-the-stars astronomy vintage-map',
     boho: 'boho bohemian retro 70s seventies rainbow arches arch groovy earthy minimalist terracotta',
     clouds: 'clouds cloudy cloudscape sky dreamy pastel-sky cotton-candy heaven fluffy',
+    alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
