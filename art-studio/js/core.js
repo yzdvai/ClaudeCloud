@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const A = (window.Aether = window.Aether || {});
-  A.VERSION = '1.4';
+  A.VERSION = '1.5';
   A.generators = [];
   A.register = (g) => { g.gl = /\.shade\(/.test(String(g.render)); A.generators.push(g); return g; };
   A.byId = (id) => A.generators.find((g) => g.id === id);

@@ -1744,3 +1744,30 @@ void main(){
     },
   });
 })();
+
+/* ============================ THUMBNAIL CHOICES ============================ */
+// Hand-picked seeds and settings so each style's card shows it at its best.
+(function () {
+  const A = window.Aether;
+  const picks = {
+    flow: ['q7', {}],
+    aura: ['thumb-b', { set: 'Iris' }],
+    silk: ['thumb-a', { set: 'Orchid' }],
+    watercolor: ['thumb-a', { palette: 'Tropical' }],
+    lowpoly: ['r5', {}],
+    blobs: ['bl5', { mat: 'pearl', look: 'Lilac' }],
+    alpine: ['p2', {}],
+    zen: ['z2', { look: 'Warm sand' }],
+    patterns: ['hb', { kind: 'herringbone', palette: 'Autumn' }],
+    topo: ['thumb-a', { look: 'Atlas' }],
+    circles: ['thumb-a', { palette: 'Sunset' }],
+    planet: ['m4', { rings: 'yes' }],
+    moon: ['d4', {}],
+    nebula: ['r8', {}],
+  };
+  for (const g of A.generators) if (!g.thumbSeed) g.thumbSeed = 'thumb-a';
+  for (const id in picks) {
+    const g = A.byId(id);
+    if (g) { g.thumbSeed = picks[id][0]; g.thumbParams = picks[id][1]; }
+  }
+})();

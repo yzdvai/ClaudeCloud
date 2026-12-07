@@ -86,7 +86,7 @@
       await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
       while (busy) await new Promise((r) => setTimeout(r, 150));
       try {
-        const cv = await A.render({ gen: g, seed: 'thumb-' + (g.thumbSeed || 'a'), params: g.thumbParams || {}, fx: {}, w: 320, h: 200 });
+        const cv = await A.render({ gen: g, seed: g.thumbSeed || 'thumb-a', params: g.thumbParams || {}, fx: Object.assign({ grain: 0.08 }, g.fx || {}, { effect: 'none' }), w: 320, h: 200 });
         if (!cv) continue;
         const url = cv.toDataURL('image/jpeg', 0.82);
         thumbCache[g.id] = url;

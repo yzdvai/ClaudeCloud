@@ -302,7 +302,7 @@ dialog.opts{width:min(1100px,96vw)}
 (function () {
   'use strict';
   const A = (window.Aether = window.Aether || {});
-  A.VERSION = '1.4';
+  A.VERSION = '1.5';
   A.generators = [];
   A.register = (g) => { g.gl = /\.shade\(/.test(String(g.render)); A.generators.push(g); return g; };
   A.byId = (id) => A.generators.find((g) => g.id === id);
@@ -6126,6 +6126,33 @@ void main(){
   });
 })();
 
+/* ============================ THUMBNAIL CHOICES ============================ */
+// Hand-picked seeds and settings so each style's card shows it at its best.
+(function () {
+  const A = window.Aether;
+  const picks = {
+    flow: ['q7', {}],
+    aura: ['thumb-b', { set: 'Iris' }],
+    silk: ['thumb-a', { set: 'Orchid' }],
+    watercolor: ['thumb-a', { palette: 'Tropical' }],
+    lowpoly: ['r5', {}],
+    blobs: ['bl5', { mat: 'pearl', look: 'Lilac' }],
+    alpine: ['p2', {}],
+    zen: ['z2', { look: 'Warm sand' }],
+    patterns: ['hb', { kind: 'herringbone', palette: 'Autumn' }],
+    topo: ['thumb-a', { look: 'Atlas' }],
+    circles: ['thumb-a', { palette: 'Sunset' }],
+    planet: ['m4', { rings: 'yes' }],
+    moon: ['d4', {}],
+    nebula: ['r8', {}],
+  };
+  for (const g of A.generators) if (!g.thumbSeed) g.thumbSeed = 'thumb-a';
+  for (const id in picks) {
+    const g = A.byId(id);
+    if (g) { g.thumbSeed = picks[id][0]; g.thumbParams = picks[id][1]; }
+  }
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -6799,7 +6826,7 @@ void main(){
       await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
       while (busy) await new Promise((r) => setTimeout(r, 150));
       try {
-        const cv = await A.render({ gen: g, seed: 'thumb-' + (g.thumbSeed || 'a'), params: g.thumbParams || {}, fx: {}, w: 320, h: 200 });
+        const cv = await A.render({ gen: g, seed: g.thumbSeed || 'thumb-a', params: g.thumbParams || {}, fx: Object.assign({ grain: 0.08 }, g.fx || {}, { effect: 'none' }), w: 320, h: 200 });
         if (!cv) continue;
         const url = cv.toDataURL('image/jpeg', 0.82);
         thumbCache[g.id] = url;
