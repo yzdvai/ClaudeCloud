@@ -1616,3 +1616,131 @@ void main(){
     },
   });
 })();
+
+/* ============================ CORAL REEF ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const REEFS = {
+    'Tropical': { water: ['#0a5a8a', '#1aa0c0', '#7ad8e0'], corals: ['#ff6f61', '#ffb347', '#ff8fc8', '#b06bff', '#ffd35c', '#4fd1a5'] },
+    'Deep': { water: ['#03182e', '#0a3a6a', '#2a7ab0'], corals: ['#ff4f6d', '#ff9a3c', '#c86bff', '#3ce0c0', '#ffe066', '#ff7ad9'] },
+    'Pastel': { water: ['#3a8ab0', '#7ac8d8', '#c8f0f0'], corals: ['#ffb5a7', '#fcd5ce', '#cdb4db', '#ffc8dd', '#bde0fe', '#fff1a8'] },
+    'Sunset reef': { water: ['#2a2a6a', '#6a4a9a', '#e08a8a'], corals: ['#ff6f61', '#ffd35c', '#ff8fc8', '#7affd0', '#ffffff', '#ffa94d'] },
+  };
+  function branchCoral(ctx, rng, x, y, size, ang, col, depth) {
+    if (depth === 0 || size < 2) return;
+    const len = size * rng.range(0.55, 0.8);
+    const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, size * 0.16); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(ang + 0.3) * len * 0.5, y + Math.sin(ang + 0.3) * len * 0.5, x2, y2); ctx.stroke();
+    if (depth === 1) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x2, y2, Math.max(1, size * 0.11), 0, TAU); ctx.fill(); }
+    const k = rng.int(2, 3);
+    for (let i = 0; i < k; i++) branchCoral(ctx, rng, x2, y2, size * rng.range(0.6, 0.78), ang + rng.range(-0.65, 0.65), col, depth - 1);
+  }
+  function fan(ctx, rng, x, y, size, col) {
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = -Math.PI / 2 + (i / 25 - 0.5) * 2.2;
+      ctx.lineWidth = Math.max(0.7, size * 0.012);
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + Math.cos(a) * size * 0.5 + rng.range(-1, 1) * size * 0.05, y + Math.sin(a) * size * 0.5, x + Math.cos(a) * size, y + Math.sin(a) * size * 0.9);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.25; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, size * 0.95, -Math.PI / 2 - 1.1, -Math.PI / 2 + 1.1); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function anemone(ctx, rng, x, y, size, col, tip, time) {
+    for (let i = 0; i < 28; i++) {
+      const a = -Math.PI / 2 + (i / 27 - 0.5) * 2.6;
+      const sway = Math.sin(time * 1.2 + i * 0.4) * 0.15;
+      const ex = x + Math.cos(a + sway) * size, ey = y + Math.sin(a + sway) * size * 0.8;
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, size * 0.06); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a) * size * 0.6, y + Math.sin(a) * size * 0.3, ex, ey); ctx.stroke();
+      ctx.fillStyle = tip; ctx.beginPath(); ctx.arc(ex, ey, Math.max(1, size * 0.045), 0, TAU); ctx.fill();
+    }
+  }
+  function brain(ctx, rng, x, y, r, col) {
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.4, r * 0.1, x, y, r);
+    g.addColorStop(0, C.rgba(C.lerp(col, [255, 255, 255], 0.3))); g.addColorStop(1, C.rgba(C.mul(col, 0.7)));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.75, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = C.rgba(C.mul(col, 0.6), 0.6); ctx.lineWidth = Math.max(0.7, r * 0.03);
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); for (let a = Math.PI; a <= TAU; a += 0.1) { const rr = r * (0.2 + i * 0.14) * (1 + 0.06 * Math.sin(a * 9 + i)); const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.75; a === Math.PI ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke(); }
+  }
+  A.register({
+    animated: true,
+    id: 'reef', name: 'Coral Reef', category: 'Nature', blurb: 'A colourful garden under the sea',
+    fx: { grain: 0.12, vignette: 0.3, glow: 0.2 },
+    params: [
+      P.select('look', 'Water', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(REEFS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('density', 'Corals', 0.4, 1.6, 1),
+      P.range('fish', 'Fish', 0, 2, 1),
+      P.range('rays', 'Sun rays', 0, 1.5, 0.8),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = REEFS[rng.or(p.look, rng.pick(Object.keys(REEFS)), p.look)];
+      const wcol = lk.water.map(C.hex), cor = lk.corals.map(C.hex);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h, [[0, C.rgba(wcol[2])], [0.45, C.rgba(wcol[1])], [1, C.rgba(wcol[0])]]);
+      ctx.fillRect(0, 0, w, h);
+      // light rays from the surface
+      ctx.save(); ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 9; i++) {
+        const x = w * rng.range(-0.1, 1.1) + Math.sin(t.time * 0.3 + i) * u * 0.02, wd = u * rng.range(0.03, 0.1);
+        const g = ctx.createLinearGradient(0, 0, 0, h * 0.8);
+        g.addColorStop(0, `rgba(255,255,255,${(0.16 * p.rays).toFixed(3)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - wd / 2, 0); ctx.lineTo(x + wd / 2, 0); ctx.lineTo(x + wd * 1.5 + u * 0.15, h * 0.8); ctx.lineTo(x + wd * 0.5 + u * 0.15, h * 0.8); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      // distant reef silhouette
+      const far = A.ridge(t, h * 0.55, u * 0.1, 1);
+      ctx.fillStyle = C.rgba(C.lerp(wcol[1], wcol[0], 0.5));
+      ctx.beginPath(); A.draw.smoothPath(ctx, far, false); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      // sandy floor
+      const floorY = h * 0.66;
+      const sand = ctx.createLinearGradient(0, floorY, 0, h);
+      sand.addColorStop(0, C.rgba(C.lerp([230, 210, 170], wcol[1], 0.45))); sand.addColorStop(1, C.rgba(C.lerp([230, 210, 170], wcol[0], 0.4)));
+      ctx.fillStyle = sand;
+      ctx.beginPath(); ctx.moveTo(0, h);
+      for (let i = 0; i <= 60; i++) { const x = (i / 60) * w; ctx.lineTo(x, floorY + noise.n2(x / u * 2, 4.4) * u * 0.02); }
+      ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+      // corals along the floor
+      const n = Math.round(34 * p.density * t.aspect);
+      const items = [];
+      for (let i = 0; i < n; i++) items.push({ x: rng.random() * w, kind: rng.weighted([['branch', 3], ['fan', 2], ['anemone', 2], ['brain', 2]]), s: u * rng.range(0.08, 0.22), c: rng.pick(cor), c2: rng.pick(cor), z: rng.random() });
+      items.sort((a, b) => a.z - b.z);
+      for (const it of items) {
+        const y = floorY + it.z * (h - floorY) * 0.95;
+        const s = it.s * (0.55 + it.z * 0.9);
+        const col = C.lerp(it.c, wcol[1], 0.35 * (1 - it.z));
+        if (it.kind === 'branch') branchCoral(ctx, rng, it.x, y, s * 0.55, -Math.PI / 2 + rng.range(-0.2, 0.2), C.rgba(col), 5);
+        else if (it.kind === 'fan') fan(ctx, rng, it.x, y, s * 1.1, C.rgba(col));
+        else if (it.kind === 'anemone') anemone(ctx, rng, it.x, y, s * 0.5, C.rgba(col), C.rgba(C.lerp(it.c2, [255, 255, 255], 0.4)), t.time);
+        else brain(ctx, rng, it.x, y, s * 0.45, col);
+      }
+      // fish: small colourful schools and a few bigger ones
+      const nf = Math.round(10 * p.fish * t.aspect);
+      for (let i = 0; i < nf; i++) {
+        const big = rng.chance(0.25);
+        const x0 = rng.random() * w, y = h * rng.range(0.15, 0.6);
+        const dir = rng.sign(), s = u * (big ? rng.range(0.014, 0.024) : rng.range(0.006, 0.011));
+        const x = ((x0 + dir * t.time * u * 0.04 * (big ? 0.5 : 1)) % (w + s * 6) + w + s * 6) % (w + s * 6) - s * 3;
+        const c1 = rng.pick(cor), c2 = rng.pick(cor);
+        ctx.save(); ctx.translate(x, y + Math.sin(t.time + i) * u * 0.004); ctx.scale(dir, 1);
+        ctx.fillStyle = C.rgba(c1); ctx.beginPath(); ctx.ellipse(0, 0, s * 1.6, s * (big ? 0.9 : 0.6), 0, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-s * 1.3, 0); ctx.lineTo(-s * 2.5, -s * 0.7); ctx.lineTo(-s * 2.5, s * 0.7); ctx.closePath(); ctx.fill();
+        if (big) { ctx.fillStyle = C.rgba(c2); ctx.fillRect(-s * 0.4, -s * 0.85, s * 0.35, s * 1.7); }
+        ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(s * 0.9, -s * 0.1, s * 0.15, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      // bubbles rising
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = Math.max(0.7, u * 0.001);
+      for (let i = 0; i < 40; i++) {
+        const x = rng.random() * w, y0 = rng.random() * h, r = u * rng.range(0.002, 0.007);
+        const y = ((y0 - t.time * u * 0.05) % h + h) % h;
+        ctx.beginPath(); ctx.arc(x + Math.sin(t.time * 2 + i) * r, y, r, 0, TAU); ctx.stroke();
+      }
+    },
+  });
+})();
