@@ -20,11 +20,11 @@ No install, no account, no uploads: everything is generated on your own device.
 5. **Download** as PNG or JPG, or download a **matching set** (desktop, phone and tablet versions of the same artwork in one .zip). Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
 6. **Slideshow** (<kbd>P</kbd>): full screen, a new artwork every few seconds, from all styles, one category or your favorites.
 7. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
-8. **Live** (<kbd>L</kbd>): 26 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
+8. **Live** (<kbd>L</kbd>): 27 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
 
 Every picture has a variation code. The same style, code and settings give the same picture at any size, so a preview you like downloads exactly as you saw it, only sharper.
 
-## 52 styles
+## 53 styles
 
 | Space | Nature | Art | Abstract |
 |---|---|---|---|
@@ -43,6 +43,7 @@ Every picture has a variation code. The same style, code and settings give the s
 |   | Dreamy Clouds | Boho Retro | Ridgelines |
 |   | Coral Reef | Zen Garden | Fireworks |
 |   | Flower Fields |   |   |
+|   | Waterfall |   |   |
 
 ## Gallery
 

@@ -69,7 +69,7 @@
     abstract: ['aura', 'marble', 'flow', 'blobs', 'silk', 'fractal'], neon: ['neon', 'synthwave', 'city'], cyberpunk: ['city', 'neon', 'synthwave'], glow: ['neon', 'bokeh'], geometric: ['bauhaus', 'lowpoly', 'patterns', 'mandala'], futuristic: ['warp', 'neon', 'synthwave', 'blobs'],
     nature: ['alpine', 'forest', 'layers', 'ocean', 'hills'], landscape: ['alpine', 'layers', 'hills', 'dunes'], scenery: ['alpine', 'layers', 'ocean'],
     white: ['clouds', 'marble', 'ink'],
-    waterfall: ['alpine', 'forest', 'layers'], river: ['alpine', 'hills', 'city'], lake: ['alpine', 'aurora', 'layers'],
+    waterfall: ['waterfall', 'alpine', 'forest'], waterfalls: ['waterfall'], cascade: ['waterfall'], river: ['alpine', 'hills', 'city'], lake: ['alpine', 'aurora', 'layers'],
     autumn: ['forest', 'hills', 'alpine'], fall: ['forest', 'hills'], leaves: ['forest', 'hills'], spring: ['blossom', 'fields', 'hills'], summer: ['beach', 'fields', 'ocean'], winter: ['cabin', 'alpine', 'aurora'],
     sunset: ['ocean', 'beach', 'layers', 'dunes', 'alpine'], sunrise: ['alpine', 'ocean', 'layers'], dusk: ['layers', 'ocean', 'comet'], dawn: ['alpine', 'layers'],
     butterfly: ['blossom', 'fields'], butterflies: ['blossom', 'fields'], garden: ['fields', 'blossom', 'zen'], snowflakes: ['cabin'], snowfall: ['cabin'],

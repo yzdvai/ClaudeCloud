@@ -1973,3 +1973,140 @@ void main(){
     },
   });
 })();
+
+/* ============================ WATERFALL ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const FALL_FS = `
+uniform vec3 uSkyTop, uSkyLow, uRock, uMoss, uWater, uLight;
+uniform float uWidth, uHeight, uMist, uLush, uX;
+float rockTex(vec2 q, float side){
+  // columnar joints (vertical blocks of slightly different shade), horizontal strata, fine grain
+  float cw = 0.55;
+  float cx = q.x / cw + 0.3 * gnoise(vec2(q.y * 0.4, side * 7.));
+  float id = floor(cx);
+  float fx = fract(cx);
+  float joint = smoothstep(0.0, 0.06, fx) * smoothstep(1.0, 0.94, fx);
+  float blockShade = 0.8 + 0.35 * hash12(vec2(id, side * 3.1 + uSeed.x * 9.));
+  float strata = 0.85 + 0.15 * fbm(q * vec2(0.8, 6.) + uSeed.xy * 7., 4);
+  float grain = 0.9 + 0.2 * gnoise(q * 40.);
+  return blockShade * strata * grain * (0.55 + 0.45 * joint);
+}
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  float x = uv.x - uX, yy = uv.y;
+  float poolY = -0.3;
+  float lip = poolY + 0.25 + uHeight;                 // where the water goes over
+  // sky and distant hills
+  float y01 = fc.y / uRes.y;
+  vec3 col = mix(uSkyLow, uSkyTop, smoothstep(0.45, 1., y01));
+  col += uLight * 0.4 * exp(-length(uv - vec2(uX + 0.3, 0.42)) * 2.5);
+  float far = lip + 0.015 + 0.05 * fbm(vec2(uv.x * 2.5, 1.), 4) * smoothstep(0., 0.3, abs(x));
+  if (yy < far) {
+    // the plateau the river comes from: rock with a green top, softened by distance
+    vec3 plat = mix(uRock * rockTex(vec2(uv.x, yy) * 5., 2.), uMoss * 0.7, smoothstep(far - 0.02, far, yy) * uLush);
+    col = mix(plat, uSkyLow, 0.35);
+  }
+  // the gorge: two cliffs whose inner faces open outward as they rise
+  float open = uWidth * 0.55 + 0.75 * pow(max(yy - poolY, 0.), 1.25);
+  float jag = 0.05 * fbm(vec2(yy * 7., uSeed.z * 9.), 5) + 0.02 * gnoise(vec2(yy * 30., 1.));
+  float topL = lip + 0.06 + 0.1 * fbm(vec2(x * 2. + 3., 2.), 4) + 0.1 * smoothstep(-0.2, -0.9, x);
+  float topR = lip + 0.05 + 0.1 * fbm(vec2(x * 2. + 9., 2.), 4) + 0.1 * smoothstep(0.2, 0.9, x);
+  bool leftCliff = x < -open - jag && yy < topL;
+  bool rightCliff = x > open + jag && yy < topR;
+  // trees and shrubs along the cliff tops
+  float vegL = topL + 0.035 * pow(max(0., gnoise(vec2(x * 28., 3.)) * 0.5 + 0.55), 1.5) * uLush + 0.01;
+  float vegR = topR + 0.035 * pow(max(0., gnoise(vec2(x * 28., 8.)) * 0.5 + 0.55), 1.5) * uLush + 0.01;
+  bool vegetation = (x < -open - jag && yy >= topL && yy < vegL) || (x > open + jag && yy >= topR && yy < vegR);
+  if (vegetation) col = uMoss * (0.35 + 0.3 * gnoise(vec2(x, yy) * 90.));
+  // back wall behind the fall, up to the lip
+  bool inGorge = !leftCliff && !rightCliff && yy > poolY;
+  if (inGorge && yy < lip + 0.06) {
+    // hazy forested slopes deeper in the gorge
+    float slope = lip - 0.05 + 0.06 * fbm(vec2(x * 4., 2.), 4) - abs(x) * 0.15;
+    if (yy < slope) {
+      float tree = gnoise(vec2(x * 60., yy * 20.)) * 0.5 + 0.5;
+      vec3 fc2 = mix(uMoss * 0.55, uSkyLow, 0.45 + 0.35 * smoothstep(poolY, lip, yy));
+      col = fc2 * (0.85 + 0.25 * tree);
+    }
+  }
+  if (inGorge && yy < lip && yy > poolY && abs(x) < uWidth * 0.62) col *= 0.55;   // shadow cast by the falling water
+  if (leftCliff || rightCliff) {
+    float side = leftCliff ? -1. : 1.;
+    vec2 q = vec2(x, yy) * 5.;
+    vec3 rc = uRock * rockTex(q, side);
+    // moss and ferns on ledges (where strata flatten)
+    float ledge = smoothstep(0.1, 0.4, fbm(q * vec2(1.5, 7.) + 5. + side, 4) + uLush * 0.4 - 0.2);
+    rc = mix(rc, uMoss * (0.7 + 0.5 * gnoise(q * 25.)), ledge * uLush);
+    // light: the left cliff faces the sun, the right one is in shade; inner faces darker
+    float edgeDist = abs(x) - open;
+    rc *= (side < 0. ? 1.05 : 0.62) * (0.65 + 0.35 * smoothstep(0., 0.15, edgeDist));
+    rc += uLight * 0.1 * (side < 0. ? 1. : 0.2) * smoothstep(0.1, 0.5, yy - poolY);
+    // rim light along the top edge
+    float top = side < 0. ? topL : topR;
+    rc += uLight * 0.35 * smoothstep(0.012, 0., top - yy);
+    col = rc;
+  }
+  // the fall: widens a little as it drops, bright streaks with darker gaps
+  float fw = uWidth * 0.5 * (1. + 0.35 * (lip - yy) / max(lip - poolY, 0.01));
+  if (yy < lip && yy > poolY && abs(x) < fw) {
+    float u2 = x / fw;
+    float fall = (lip - yy);
+    float streaks = fbm(vec2(u2 * 9., fall * 2. - uTime * 1.6), 5);
+    float fine = gnoise(vec2(u2 * 60., fall * 10. - uTime * 4.));
+    float bright = 0.55 + 0.45 * smoothstep(-0.25, 0.3, streaks) + 0.12 * fine;
+    vec3 wc = mix(uWater * 0.8, vec3(0.97, 0.99, 1.), bright);
+    wc *= 0.7 + 0.3 * smoothstep(1., 0.6, abs(u2));
+    float edge = smoothstep(1., 0.85, abs(u2) + 0.15 * gnoise(vec2(fall * 8., u2 * 2.)));
+    // the lip: water curls over the edge
+    wc += vec3(0.15) * smoothstep(0.03, 0., fall);
+    col = mix(col, wc, edge);
+  }
+  // pool with ripples and foam
+  if (yy <= poolY) {
+    float d = poolY - yy;
+    vec2 pp = vec2(x * 2.5 / (0.15 + d * 2.), d * 16. - uTime * 0.5);
+    float rip = fbm(pp + uSeed.xy * 5., 5);
+    vec3 pc = mix(uWater * 0.5, uSkyLow * 0.5, 0.35) + 0.12 * rip;
+    // reflection of the bright fall
+    pc += vec3(0.25) * exp(-pow(x / (uWidth * 0.7), 2.)) * exp(-d * 6.) * (0.6 + 0.4 * rip);
+    float foam = smoothstep(0.12, 0., d) * smoothstep(uWidth * 1.6, 0., abs(x)) * (0.6 + 0.4 * rip);
+    pc = mix(pc, vec3(0.96), foam);
+    col = pc;
+  }
+  // mist billowing up from the impact
+  float mist = exp(-pow((yy - poolY - 0.04) / 0.16, 2.)) * exp(-pow(x / (uWidth * 1.8 + 0.12), 2.)) * uMist;
+  mist *= 0.6 + 0.6 * fbm(vec2(x * 5., yy * 5. - uTime * 0.4) + 7., 4);
+  col = mix(col, vec3(0.93, 0.96, 0.98), clamp(mist, 0., 0.8));
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const FALLS = {
+    'Jungle': { top: '#9fd0f2', low: '#e6f2e8', rock: '#4a4038', moss: '#3f7a2a', water: '#7ab8c8', light: '#fff4d6' },
+    'Misty morning': { top: '#c8d6e0', low: '#eef2f2', rock: '#5a5a5c', moss: '#5a7a52', water: '#a8c8d0', light: '#ffffff' },
+    'Golden hour': { top: '#f2b070', low: '#ffe0b8', rock: '#5a3a2a', moss: '#6a7a2a', water: '#d0b090', light: '#ffd08a' },
+    'Icelandic': { top: '#8aa8c8', low: '#dfe6ec', rock: '#2a2a2e', moss: '#4f7a3a', water: '#b8d8e8', light: '#ffffff' },
+  };
+  A.register({
+    animated: true,
+    id: 'waterfall', name: 'Waterfall', category: 'Nature', blurb: 'A cascade between mossy cliffs',
+    fx: { grain: 0.12, vignette: 0.3 },
+    params: [
+      P.select('look', 'Setting', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(FALLS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('width', 'Width', 0.04, 0.3, 0.12),
+      P.range('height', 'Height', 0.15, 0.45, 0.32),
+      P.range('mist', 'Mist', 0, 1.5, 0.9),
+      P.range('lush', 'Moss', 0, 1, 0.7),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const lk = FALLS[rng.or(p.look, rng.pick(Object.keys(FALLS)), p.look)];
+      await t.shade(FALL_FS, {
+        uSkyTop: f(lk.top), uSkyLow: f(lk.low), uRock: f(lk.rock), uMoss: f(lk.moss), uWater: f(lk.water), uLight: f(lk.light),
+        uWidth: p.width, uHeight: p.height, uMist: p.mist, uLush: p.lush, uX: rng.range(-0.12, 0.12) * t.aspect,
+      });
+    },
+  });
+})();
