@@ -48,6 +48,7 @@
     comet: 'comet comets shooting-star meteor tail halley',
     neon: 'neon light-trails light-painting long-exposure glowing-lines laser lasers cyberpunk',
     zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
+    ridgelines: 'ridgeline ridgelines lines line-art waveform pulsar minimal-lines stacked-lines',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

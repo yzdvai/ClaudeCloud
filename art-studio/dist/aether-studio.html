@@ -5935,6 +5935,66 @@ void main(){
   });
 })();
 
+/* ============================ RIDGELINES ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const RIDGE = {
+    'Ink on paper': { bg: '#f2efe6', a: '#151515', b: '#151515' },
+    'White on black': { bg: '#0a0a0c', a: '#f2f2f2', b: '#f2f2f2' },
+    'Sunset gradient': { bg: '#120b1e', a: '#ffb36b', b: '#ff3d7f' },
+    'Ocean gradient': { bg: '#041220', a: '#6ff0ff', b: '#3a5bff' },
+    'Forest': { bg: '#eef1e8', a: '#1f3d2a', b: '#7a9a5a' },
+    'Neon': { bg: '#05030c', a: '#00f0ff', b: '#ff2bd6' },
+  };
+  A.register({
+    animated: true,
+    id: 'ridgelines', name: 'Ridgelines', category: 'Abstract', blurb: 'Stacked lines rising into peaks',
+    fx: { grain: 0.15, vignette: 0.2 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(RIDGE).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('lines', 'Lines', 20, 100, 48, 1),
+      P.range('height', 'Peak height', 0.2, 2, 1),
+      P.range('width', 'Peak spread', 0.3, 1.5, 0.8),
+      P.range('weight', 'Line weight', 0.5, 3, 1.2),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = RIDGE[rng.or(p.look, rng.pick(Object.keys(RIDGE)), p.look)];
+      const bg = C.hex(lk.bg), ca = C.hex(lk.a), cb = C.hex(lk.b);
+      ctx.fillStyle = C.rgba(bg); ctx.fillRect(0, 0, w, h);
+      const n = p.lines;
+      const top = h * 0.25, bottom = h * 0.88;
+      const marginX = Math.max(w * 0.12, (w - u * 1.1) / 2);
+      const off = rng.range(0, 99);
+      const centers = Array.from({ length: rng.int(2, 4) }, () => [rng.range(0.25, 0.75), rng.range(0.3, 1)]);
+      const lw = Math.max(1, u * 0.0016 * p.weight);
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1);
+        const y0 = top + (bottom - top) * k;
+        const pts = [];
+        const N = 160;
+        for (let j = 0; j <= N; j++) {
+          const fx = j / N;
+          const x = marginX + (w - 2 * marginX) * fx;
+          // peaks concentrate in the middle of each line, as in the classic plot
+          let env = 0;
+          for (const [c, s] of centers) env += s * Math.exp(-Math.pow((fx - c) / (0.12 * p.width), 2));
+          const nz = Math.max(0, noise.fbm2(fx * 7 + off, i * 0.45 + t.time * 0.3, 4) + 0.25) + 0.08 * Math.abs(noise.n2(fx * 40, i));
+          pts.push([x, y0 - nz * env * u * 0.22 * p.height]);
+        }
+        // fill below the line (down to the next line) with the background so this line hides the ones behind it
+        ctx.fillStyle = C.rgba(bg);
+        ctx.beginPath(); ctx.moveTo(pts[0][0], h); pts.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(pts[N][0], h); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = C.rgba(C.lerp(ca, cb, k)); ctx.lineWidth = lw;
+        ctx.beginPath(); pts.forEach((q, j) => (j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      }
+      A.draw.paper(ctx, t, C.lum(bg) > 0.5 ? 0.7 : 0.2);
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -6359,6 +6419,7 @@ void main(){
     comet: 'comet comets shooting-star meteor tail halley',
     neon: 'neon light-trails light-painting long-exposure glowing-lines laser lasers cyberpunk',
     zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
+    ridgelines: 'ridgeline ridgelines lines line-art waveform pulsar minimal-lines stacked-lines',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
