@@ -360,6 +360,45 @@
     },
   };
 
+  /* ---------- Vintage film: faded blacks, warm cast, soft light leaks ---------- */
+  E.vintage = {
+    label: 'Vintage film',
+    async apply(ctx, w, h, amt, rng) {
+      const u = Math.min(w, h);
+      const strip = 256;
+      for (let y = 0; y < h; y += strip) {
+        const hh = Math.min(strip, h - y);
+        const id = ctx.getImageData(0, y, w, hh), d = id.data;
+        for (let k = 0; k < d.length; k += 4) {
+          let r = d[k], g = d[k + 1], b = d[k + 2];
+          const l = 0.299 * r + 0.587 * g + 0.114 * b;
+          // desaturate a little, lift the blacks, cross-process: warm highlights, teal-ish shadows
+          r = l + (r - l) * (1 - amt * 0.35); g = l + (g - l) * (1 - amt * 0.35); b = l + (b - l) * (1 - amt * 0.35);
+          r = 22 * amt + r * (1 - 0.12 * amt) + 18 * amt * (l / 255);
+          g = 16 * amt + g * (1 - 0.1 * amt) + 6 * amt * (l / 255);
+          b = 28 * amt + b * (1 - 0.18 * amt) - 10 * amt * (l / 255);
+          d[k] = r; d[k + 1] = g; d[k + 2] = b;
+        }
+        ctx.putImageData(id, 0, y);
+      }
+      // light leaks from one or two edges
+      ctx.save(); ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 2; i++) {
+        const x = rng.chance(0.5) ? -u * 0.1 : w + u * 0.1, y = rng.range(0, h), r = u * rng.range(0.5, 0.9);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const c = rng.pick([[255, 120, 40], [255, 70, 90], [255, 180, 80]]);
+        g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${(0.75 * amt).toFixed(3)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
+      // a few dust specks and hairlines
+      ctx.fillStyle = 'rgba(255,250,240,0.5)';
+      for (let i = 0; i < 40 * amt; i++) { ctx.beginPath(); ctx.arc(rng.random() * w, rng.random() * h, u * rng.range(0.0006, 0.002), 0, Math.PI * 2); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(255,250,240,0.18)'; ctx.lineWidth = Math.max(0.6, u * 0.0008);
+      for (let i = 0; i < 3 * amt; i++) { const x = rng.random() * w; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + rng.range(-1, 1) * u * 0.02, h); ctx.stroke(); }
+    },
+  };
+
   A.effectList = [{ id: 'none', label: 'None' }].concat(Object.keys(E).map((k) => ({ id: k, label: E[k].label })));
   A.applyEffect = async function (ctx, w, h, fx, rng, job) {
     const e = fx && fx.effect && E[fx.effect];

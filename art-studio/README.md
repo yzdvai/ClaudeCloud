@@ -15,8 +15,8 @@ No install, no account, no uploads: everything is generated on your own device.
 
 1. **Describe your picture**, in plain words or just a mood ("pink sunset over the ocean", "snowy peaks above the clouds", "oil painting of a galaxy", "cozy winter cabin for my phone"), or **choose a style** from the four tabs.
 2. Press **New variation** (<kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one. **Shuffle colors** (<kbd>C</kbd>) keeps the scene and changes only its colors; **Remix** (<kbd>M</kbd>) keeps the scene and tries new settings.
-3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
-4. Add **text** (a quote, a name or a date, in five fonts) and a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch), glow, brightness, contrast, saturation, warmth, film grain and vignette.
+3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Dual screen, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
+4. Add **text** (a quote, a name or a date, in five fonts) and a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch, vintage film), glow, brightness, contrast, saturation, warmth, film grain and vignette.
 5. **Download** as PNG or JPG, or download a **matching set** (desktop, phone and tablet versions of the same artwork in one .zip). Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
 6. **Slideshow** (<kbd>P</kbd>): full screen, a new artwork every few seconds, from all styles, one category or your favorites.
 7. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
@@ -83,7 +83,7 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | `js/gen-extra.js` | Bokeh, cherry blossom, city lights, rolling hills, rainy window, underwater |
 | `js/gen-more.js` | Lightning storm, geode, hyperspace, glossy shapes, winter cabin, volcano, patterns, tropical beach, star chart, boho retro, dreamy clouds, alien world |
 | `js/zip.js` | A tiny ZIP writer for matching-set downloads |
-| `js/effects.js` | Oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch |
+| `js/effects.js` | Oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch, vintage film |
 | `js/describe.js` | Turns a short description into a style and settings (keyword matching, offline) |
 | `js/app.js` | The user interface |
 | `tools/` | Build script and headless test, render and screenshot scripts (Playwright) |

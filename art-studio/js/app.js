@@ -10,6 +10,7 @@
     { id: 'tablet', label: 'Tablet', r: [4, 3] },
     { id: 'square', label: 'Square', r: [1, 1] },
     { id: 'ultra', label: 'Ultrawide', r: [21, 9] },
+    { id: 'dual', label: 'Dual screen', r: [32, 9] },
     { id: 'poster', label: 'Poster', r: [2, 3] },
     { id: 'screen', label: 'My screen', r: null },
   ];
