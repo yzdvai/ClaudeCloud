@@ -40,6 +40,7 @@
     cabin: 'cabin cozy winter snow snowy christmas-card village cottage snowfall hut',
     volcano: 'volcano volcanic lava eruption magma erupting',
     patterns: 'pattern patterns terrazzo truchet tiles tile herringbone polka seamless memphis scales repeat',
+    beach: 'beach palm palms tropical island coast shore surf paradise maldives hawaii',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

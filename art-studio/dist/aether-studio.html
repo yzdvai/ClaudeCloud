@@ -5146,6 +5146,161 @@ void main(){
   });
 })();
 
+/* ============================ TROPICAL BEACH ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const hex = C.hex;
+  const BEACH = {
+    'Sunset': { sky: ['#2b1c4f', '#c0507a', '#ffb072'], sun: '#fff0c8', sea: '#3a2a5a', sand: '#e0a070', palm: '#1a0d1a', silhouette: true },
+    'Golden': { sky: ['#5a6fb8', '#f2a96a', '#ffe0a0'], sun: '#fff6dc', sea: '#4a5a8a', sand: '#e8b884', palm: '#24160f', silhouette: true },
+    'Turquoise day': { sky: ['#2a7fd0', '#8fd0f2', '#e8f8ff'], sun: '#ffffff', sea: '#19b5b8', sand: '#f4e2bc', palm: '#2f5a2a', silhouette: false },
+    'Pink dusk': { sky: ['#3a2a6a', '#e888b0', '#ffd0c0'], sun: '#fff0f0', sea: '#5a4a8a', sand: '#e8b0a8', palm: '#22142a', silhouette: true },
+    'Moonlit': { sky: ['#030818', '#122a55', '#3a5a8a'], sun: '#f2f0e0', sea: '#0c1a3a', sand: '#5a6a80', palm: '#03060e', silhouette: true },
+  };
+  function palm(ctx, rng, x, y, hgt, col, lean, day, u, trunkCol) {
+    // curved trunk made of short segments
+    const segs = 14;
+    let px = x, py = y, ang = -Math.PI / 2 + lean;
+    const pts = [[px, py]];
+    for (let i = 0; i < segs; i++) { ang += lean * 0.05 + rng.range(-0.02, 0.02); px += Math.cos(ang) * hgt / segs; py += Math.sin(ang) * hgt / segs; pts.push([px, py]); }
+    const w0 = hgt * 0.045, w1 = hgt * 0.022;
+    ctx.fillStyle = trunkCol || col;
+    ctx.beginPath();
+    pts.forEach((q, i) => { const k = i / segs, ww = w0 + (w1 - w0) * k; i ? ctx.lineTo(q[0] - ww, q[1]) : ctx.moveTo(q[0] - ww, q[1]); });
+    for (let i = segs; i >= 0; i--) { const k = i / segs, ww = w0 + (w1 - w0) * k; ctx.lineTo(pts[i][0] + ww, pts[i][1]); }
+    ctx.closePath(); ctx.fill();
+    if (day) { // trunk rings
+      ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = Math.max(1, hgt * 0.004);
+      for (let i = 1; i < segs; i++) { const [qx, qy] = pts[i]; const ww = w0 + (w1 - w0) * (i / segs); ctx.beginPath(); ctx.moveTo(qx - ww, qy); ctx.lineTo(qx + ww, qy + hgt * 0.006); ctx.stroke(); }
+    }
+    // fronds: arching outward and drooping, dense hanging leaflets
+    const [cx, cy] = pts[segs];
+    const n = rng.int(9, 13);
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    for (let f = 0; f < n; f++) {
+      const a0 = -Math.PI * (0.06 + 0.88 * (f + rng.range(0.1, 0.9)) / n);
+      const len = hgt * rng.range(0.34, 0.5);
+      const droop = rng.range(0.7, 1.4) * (0.6 + 0.6 * Math.abs(Math.cos(a0)));
+      const fp = [];
+      for (let s = 0; s <= 24; s++) {
+        const k = s / 24;
+        fp.push([cx + Math.cos(a0) * len * k, cy + Math.sin(a0) * len * k + droop * len * k * k * 0.75]);
+      }
+      ctx.lineWidth = Math.max(1, hgt * 0.01);
+      ctx.beginPath(); fp.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+      for (let s = 1; s < 24; s++) {
+        const [qx, qy] = fp[s], [nx, ny] = fp[s + 1];
+        const dx = nx - qx, dy = ny - qy, dl = Math.hypot(dx, dy) || 1;
+        const k = s / 24, ll = len * (0.2 * Math.sin(Math.min(1, k * 1.15) * Math.PI) + 0.03);
+        ctx.lineWidth = Math.max(0.8, hgt * 0.009 * (1 - k * 0.6));
+        for (const sd of [-1, 1]) {
+          // leaflets point forward along the frond and hang down under gravity
+          const lx = (-dy / dl) * sd * 0.8 + (dx / dl) * 0.55, ly = (dx / dl) * sd * 0.8 + (dy / dl) * 0.55;
+          const ex = qx + lx * ll, ey = qy + ly * ll + ll * 0.55;
+          ctx.beginPath(); ctx.moveTo(qx, qy); ctx.quadraticCurveTo(qx + lx * ll * 0.6, qy + ly * ll * 0.6, ex, ey); ctx.stroke();
+        }
+      }
+    }
+    // coconuts
+    ctx.fillStyle = col;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx + (i - 1) * hgt * 0.025, cy + hgt * 0.03, hgt * 0.022, 0, TAU); ctx.fill(); }
+  }
+  A.register({
+    id: 'beach', name: 'Tropical Beach', category: 'Nature', blurb: 'Palm trees, surf and a setting sun',
+    fx: { grain: 0.14, vignette: 0.25, glow: 0.3 },
+    params: [
+      P.select('look', 'Time', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BEACH).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('palms', 'Palm trees', 0, 5, 2, 1),
+      P.range('horizon', 'Horizon', 0.35, 0.65, 0.52),
+      P.range('waves', 'Surf', 0, 1.5, 1),
+      P.toggle('birds', 'Birds', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = BEACH[rng.or(p.look, rng.weighted([['Sunset', 3], ['Golden', 2], ['Turquoise day', 2], ['Pink dusk', 2], ['Moonlit', 1]]), p.look)];
+      const sky = lk.sky.map(hex), sunC = hex(lk.sun), sea = hex(lk.sea), sand = hex(lk.sand), palmC = C.rgba(hex(lk.palm));
+      const hy = h * p.horizon;
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, hy, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, hy + 1);
+      // sun low on the horizon, with glow
+      const sx = w * rng.range(0.3, 0.7), sr = u * rng.range(0.05, 0.08);
+      const sy = lk.silhouette ? hy - sr * rng.range(0.3, 1.4) : h * 0.15;
+      const g = ctx.createRadialGradient(sx, sy, sr * 0.6, sx, sy, sr * 10);
+      g.addColorStop(0, C.rgba(sunC, 0.6)); g.addColorStop(0.25, C.rgba(sky[2], 0.25)); g.addColorStop(1, C.rgba(sky[2], 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, hy); ctx.clip();
+      ctx.fillStyle = C.rgba(sunC); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill(); ctx.restore();
+      // thin streaky clouds lit from below
+      for (let i = 0; i < 9; i++) {
+        const cy = hy * rng.range(0.15, 0.85), cx = rng.random() * w, cw = u * rng.range(0.25, 0.7), ch = u * rng.range(0.006, 0.02);
+        const cg = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+        const cc = C.lerp(sky[1], sunC, 0.35 + 0.4 * (cy / hy));
+        cg.addColorStop(0, C.rgba(cc, 0)); cg.addColorStop(0.5, C.rgba(cc, 0.55)); cg.addColorStop(1, C.rgba(cc, 0));
+        ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx, cy, cw / 2, ch, 0, 0, TAU); ctx.fill();
+      }
+      // sea with a glittering sun path
+      const shore = h * (p.horizon + (1 - p.horizon) * 0.42);
+      const sg = ctx.createLinearGradient(0, hy, 0, shore);
+      sg.addColorStop(0, C.rgba(C.lerp(sea, sky[2], 0.45))); sg.addColorStop(1, C.rgba(sea));
+      ctx.fillStyle = sg; ctx.fillRect(0, hy, w, shore - hy + 2);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 400 * p.waves + 120; i++) {
+        const k = Math.pow(rng.random(), 1.6);
+        const y = hy + k * (shore - hy);
+        const spread = sr * (1.2 + k * 6);
+        const x = sx + rng.gauss(0, spread * 0.5);
+        const l = u * (0.004 + k * 0.03) * rng.range(0.5, 1.5);
+        ctx.fillStyle = C.rgba(sunC, (0.5 - k * 0.3) * rng.range(0.3, 1) * (lk.silhouette ? 1 : 0.5));
+        ctx.fillRect(x - l / 2, y, l, Math.max(1, u * 0.0012 * (1 + k * 2)));
+      }
+      ctx.restore();
+      // wave lines and the wet-sand edge
+      ctx.strokeStyle = C.rgba(C.lerp(sea, [255, 255, 255], 0.5), 0.35);
+      for (let i = 0; i < 6 * p.waves; i++) {
+        const k = (i + 1) / (6 * p.waves + 1), y = hy + Math.pow(k, 0.7) * (shore - hy);
+        ctx.lineWidth = Math.max(1, u * 0.0015 * (1 + k * 2));
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += w / 80) { const yy = y + noise.n2(x / u * 3, i * 3.7) * u * 0.004 * (1 + k * 3); x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); }
+        ctx.stroke();
+      }
+      // sand
+      const edge = [];
+      for (let i = 0; i <= 100; i++) { const x = (i / 100) * w; edge.push([x, shore + noise.fbm2(x / u * 1.6, 9.1, 3) * u * 0.04]); }
+      const sd = ctx.createLinearGradient(0, shore, 0, h);
+      const sandC = lk.silhouette ? C.lerp(sand, hex(lk.palm), 0.35) : sand;
+      sd.addColorStop(0, C.rgba(C.lerp(sandC, sea, 0.35))); sd.addColorStop(0.25, C.rgba(sandC)); sd.addColorStop(1, C.rgba(C.lerp(sandC, hex(lk.palm), 0.35)));
+      ctx.fillStyle = sd;
+      ctx.beginPath(); ctx.moveTo(0, h); edge.forEach((q) => ctx.lineTo(q[0], q[1])); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+      // foam line where the waves wash up
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(1, u * 0.004);
+      ctx.beginPath(); edge.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1] - u * 0.004) : ctx.moveTo(q[0], q[1] - u * 0.004))); ctx.stroke();
+      // the wet sand reflects the sun a little
+      const wr = ctx.createRadialGradient(sx, shore + u * 0.03, 0, sx, shore + u * 0.03, u * 0.25);
+      wr.addColorStop(0, C.rgba(sunC, 0.25)); wr.addColorStop(1, C.rgba(sunC, 0));
+      ctx.fillStyle = wr; ctx.fillRect(0, shore, w, u * 0.3);
+      // palms leaning in from the sides
+      for (let i = 0; i < p.palms; i++) {
+        const left = i % 2 === 0;
+        const x = left ? w * rng.range(0.02, 0.22) : w * rng.range(0.78, 0.98);
+        const base = h + u * rng.range(0.0, 0.05);
+        const hgt = u * rng.range(0.55, 0.85) * (i < 2 ? 1 : 0.75);
+        palm(ctx, rng, x, base, hgt, palmC, (left ? 1 : -1) * rng.range(0.08, 0.26), !lk.silhouette, u, lk.silhouette ? palmC : '#7a5a3a');
+      }
+      if (p.birds) {
+        ctx.strokeStyle = C.rgba(hex(lk.palm), 0.8); ctx.lineCap = 'round';
+        const bx = w * rng.range(0.3, 0.7), by = hy * rng.range(0.3, 0.6);
+        for (let i = 0; i < rng.int(2, 6); i++) {
+          const x = bx + rng.gauss(0, u * 0.06), y = by + rng.gauss(0, u * 0.03), s = u * rng.range(0.008, 0.014);
+          ctx.lineWidth = Math.max(1, s * 0.2);
+          ctx.beginPath(); ctx.moveTo(x - s, y - s * 0.3); ctx.quadraticCurveTo(x - s * 0.4, y - s * 0.6, x, y); ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.6, x + s, y - s * 0.3); ctx.stroke();
+        }
+      }
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -5508,6 +5663,7 @@ void main(){
     cabin: 'cabin cozy winter snow snowy christmas-card village cottage snowfall hut',
     volcano: 'volcano volcanic lava eruption magma erupting',
     patterns: 'pattern patterns terrazzo truchet tiles tile herringbone polka seamless memphis scales repeat',
+    beach: 'beach palm palms tropical island coast shore surf paradise maldives hawaii',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
