@@ -47,6 +47,7 @@
     alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
     comet: 'comet comets shooting-star meteor tail halley',
     neon: 'neon light-trails light-painting long-exposure glowing-lines laser lasers cyberpunk',
+    zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

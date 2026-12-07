@@ -1468,3 +1468,91 @@ void main(){
     },
   });
 })();
+
+/* ============================ ZEN GARDEN ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const ZEN_FS = `
+uniform vec3 uSand, uShadow, uStone, uMoss;
+uniform vec4 uS0, uS1, uS2, uS3, uS4;   // stones: x, y, radius, used
+uniform float uN, uSpacing, uLight;
+float stoneD(vec2 p, vec4 s){ vec2 d = (p - s.xy); d.x *= 0.85; float a = atan(d.y, d.x); return length(d) - s.z * (1. + 0.16 * sin(a * 2. + s.x * 9.) + 0.08 * sin(a * 5. + s.y * 7.)); }
+void main(){
+  vec2 fc = gl_FragCoord.xy + uOff;
+  vec2 uv = (fc - 0.5 * uRes) / uRes.y;
+  // distance to the nearest stone shapes how the rake lines flow
+  float d = 1e3;
+  vec4 S[5] = vec4[5](uS0, uS1, uS2, uS3, uS4);
+  float minD = 1e3; int near = 0;
+  for (int i = 0; i < 5; i++){
+    if (float(i) >= uN) break;
+    float di = stoneD(uv, S[i]);
+    if (di < minD) { minD = di; near = i; }
+  }
+  // straight raked rows far from stones, concentric rings near them, blended smoothly
+  float rows = uv.y / uSpacing + 0.12 * gnoise(uv * 2. + uSeed.xy * 5.);
+  float rings = minD / uSpacing;
+  // a fixed number of rings around each stone, cutting cleanly into the straight rows
+  float ringZone = 6.;
+  bool inRings = rings < ringZone;
+  float field = inRings ? rings : rows;
+  float boundary = smoothstep(0.35, 0., abs(rings - ringZone));
+  // a ridge profile: sand heaped between rake tines
+  float ph = fract(field);
+  float hgt = 0.5 - 0.5 * cos(ph * 6.2831);
+  // fake lighting from the rake ridges
+  float shade = 0.84 + 0.14 * hgt + clamp(sin(ph * 6.2831) * uLight * 0.22, -0.18, 0.18);
+  shade *= 1. - 0.12 * boundary;
+  vec3 col = uSand * shade;
+  col *= 0.95 + 0.08 * gnoise(uv * 80.);          // sand grain
+  // stones with soft shadows and moss
+  for (int i = 0; i < 5; i++){
+    if (float(i) >= uN) break;
+    float di = stoneD(uv, S[i]);
+    float sh = stoneD(uv - vec2(0.012, -0.018) * S[i].z * 6., S[i]);
+    col *= 1. - 0.4 * smoothstep(0.04, -0.01, sh) * smoothstep(-0.005, 0.0, di);
+    if (di < 0.) {
+      vec2 q = (uv - S[i].xy) / S[i].z;
+      float n = fbm(q * 2. + float(i) * 3.3, 5);
+      vec3 sc = uStone * (0.7 + 0.5 * n);
+      float lit = clamp(dot(normalize(vec3(q, sqrt(max(0., 1. - dot(q, q))))), normalize(vec3(-0.5, 0.6, 0.7))), 0., 1.);
+      sc *= 0.45 + 0.75 * lit;
+      // moss collar at the base
+      sc = mix(sc, uMoss * (0.7 + 0.5 * fbm(q * 9., 4)), smoothstep(-0.012, -0.002, di) * 0.9);
+      col = mix(col, sc, smoothstep(0., -0.004, di));
+    }
+  }
+  fragColor = vec4(col + dither(fc), 1.);
+}`;
+  const ZENS = {
+    'Pale sand': { sand: '#e8e1d2', shadow: '#a89e8a', stone: '#9a968c', moss: '#5f7a3a' },
+    'Warm sand': { sand: '#e2cfae', shadow: '#a08560', stone: '#8a7c6c', moss: '#6a7a3a' },
+    'Grey gravel': { sand: '#cfd0cc', shadow: '#8a8c88', stone: '#6c7076', moss: '#4f6a3a' },
+    'Night': { sand: '#5a6278', shadow: '#2a3040', stone: '#3a3e4c', moss: '#2a3a2a' },
+  };
+  A.register({
+    id: 'zen', name: 'Zen Garden', category: 'Art', blurb: 'Raked sand rippling around still stones',
+    fx: { grain: 0.15, vignette: 0.3 },
+    params: [
+      P.select('look', 'Sand', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(ZENS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('stones', 'Stones', 1, 5, 3, 1),
+      P.range('spacing', 'Rake spacing', 0.008, 0.03, 0.017, 0.001),
+      P.range('light', 'Relief', 0, 1.5, 0.8),
+    ],
+    async render(ctx, t, p) {
+      const { rng } = t;
+      const z = ZENS[rng.or(p.look, rng.pick(Object.keys(ZENS)), p.look)];
+      const f = (h) => C.f(C.hex(h));
+      const ar = t.aspect;
+      const S = [];
+      for (let i = 0; i < 5; i++) {
+        let s, tries = 0;
+        do { s = [rng.range(-0.4, 0.4) * ar, rng.range(-0.3, 0.3), rng.range(0.04, 0.1), 1]; tries++; }
+        while (tries < 40 && S.some((q) => Math.hypot(q[0] - s[0], q[1] - s[1]) < q[2] + s[2] + 0.3));
+        S.push(s);
+      }
+      await t.shade(ZEN_FS, { uSand: f(z.sand), uShadow: f(z.shadow), uStone: f(z.stone), uMoss: f(z.moss), uS0: S[0], uS1: S[1], uS2: S[2], uS3: S[3], uS4: S[4], uN: p.stones, uSpacing: p.spacing, uLight: p.light });
+    },
+  });
+})();
