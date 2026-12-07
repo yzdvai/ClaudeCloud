@@ -13,10 +13,10 @@ No install, no account, no uploads: everything is generated on your own device.
 
 ### How it works for you
 
-1. **Describe your picture** ("pink sunset over the ocean", "snowy peaks above the clouds", "oil painting of a galaxy", "cozy winter cabin for my phone"), or **choose a style** from the four tabs.
-2. Press **New variation** (<kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one. **Shuffle colors** (<kbd>C</kbd>) keeps the scene and changes only its colors.
+1. **Describe your picture**, in plain words or just a mood ("pink sunset over the ocean", "snowy peaks above the clouds", "oil painting of a galaxy", "cozy winter cabin for my phone"), or **choose a style** from the four tabs.
+2. Press **New variation** (<kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one. **Shuffle colors** (<kbd>C</kbd>) keeps the scene and changes only its colors; **Remix** (<kbd>M</kbd>) keeps the scene and tries new settings.
 3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
-4. Add a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch), glow, brightness, contrast, saturation, warmth, film grain and vignette.
+4. Add **text** (a quote, a name or a date, in five fonts) and a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch), glow, brightness, contrast, saturation, warmth, film grain and vignette.
 5. **Download** as PNG or JPG, or download a **matching set** (desktop, phone and tablet versions of the same artwork in one .zip). Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
 6. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
 7. **Live** (<kbd>L</kbd>): 25 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
