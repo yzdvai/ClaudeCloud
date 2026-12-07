@@ -41,6 +41,7 @@
     volcano: 'volcano volcanic lava eruption magma erupting',
     patterns: 'pattern patterns terrazzo truchet tiles tile herringbone polka seamless memphis scales repeat',
     beach: 'beach palm palms tropical island coast shore surf paradise maldives hawaii',
+    starchart: 'star-chart starchart constellation constellations celestial astrology zodiac star-map map-of-the-stars astronomy vintage-map',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

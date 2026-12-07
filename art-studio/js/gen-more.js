@@ -928,3 +928,116 @@ void main(){
     },
   });
 })();
+
+/* ============================ STAR CHART ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const CHARTS = {
+    'Navy & gold': { bg: '#0b1633', ink: '#d9b45a', star: '#f4e6c0', faint: '#33466e' },
+    'Midnight & silver': { bg: '#07090f', ink: '#c9d2e0', star: '#ffffff', faint: '#2a3140' },
+    'Parchment': { bg: '#efe2c4', ink: '#5a3a1e', star: '#2a1a0e', faint: '#c9b48c' },
+    'Teal & copper': { bg: '#062a2e', ink: '#d98a52', star: '#ffe6cc', faint: '#1d4a4e' },
+    'Plum & rose': { bg: '#1e0f2a', ink: '#e8a0b4', star: '#fff0f4', faint: '#3e2a4e' },
+  };
+  A.register({
+    id: 'starchart', name: 'Star Chart', category: 'Art', blurb: 'A vintage map of imaginary constellations',
+    fx: { grain: 0.2, vignette: 0.3 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(CHARTS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('stars', 'Stars', 300, 2500, 1200, 50),
+      P.range('const', 'Constellations', 3, 16, 9, 1),
+      P.range('size', 'Chart size', 0.6, 1.3, 0.95),
+      P.toggle('grid', 'Grid & ring', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const lk = CHARTS[rng.or(p.look, rng.pick(Object.keys(CHARTS)), p.look)];
+      const bg = C.hex(lk.bg), ink = C.hex(lk.ink), star = C.hex(lk.star), faint = C.hex(lk.faint);
+      ctx.fillStyle = C.rgba(bg); ctx.fillRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, R = u * 0.46 * p.size;
+      const lw = Math.max(0.7, u * 0.0012);
+      // the faint band of the galaxy across the chart
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.clip();
+      const ba = rng.range(0, Math.PI);
+      for (let i = 0; i < 1600; i++) {
+        const s = rng.gauss(0, 1) * R * 1.2, d = rng.gauss(0, R * 0.12) * (1 + 0.5 * noise.n2(s / R * 3, 1.1));
+        const x = cx + Math.cos(ba) * s - Math.sin(ba) * d, y = cy + Math.sin(ba) * s + Math.cos(ba) * d;
+        ctx.fillStyle = C.rgba(C.lerp(bg, star, 0.25), rng.range(0.1, 0.4)); ctx.beginPath(); ctx.arc(x, y, u * 0.0012, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+      if (p.grid) {
+        ctx.strokeStyle = C.rgba(faint); ctx.lineWidth = lw;
+        for (let r = 1; r <= 5; r++) { ctx.beginPath(); ctx.arc(cx, cy, (R * r) / 6, 0, TAU); ctx.stroke(); }
+        for (let a = 0; a < 12; a++) { const an = (a / 12) * TAU; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(an) * R, cy + Math.sin(an) * R); ctx.stroke(); }
+        // an offset ecliptic circle
+        ctx.setLineDash([u * 0.006, u * 0.006]); ctx.strokeStyle = C.rgba(ink, 0.5);
+        ctx.beginPath(); ctx.ellipse(cx + R * 0.1, cy - R * 0.05, R * 0.78, R * 0.7, rng.range(0, 3), 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      }
+      // stars: brightness follows a power law, like the real sky
+      const stars = [];
+      for (let i = 0; i < p.stars; i++) {
+        const r = R * Math.sqrt(rng.random()), a = rng.range(0, TAU);
+        stars.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, m: Math.pow(rng.random(), 6) });
+      }
+      for (const s of stars) {
+        const rr = u * (0.0008 + 0.006 * s.m);
+        ctx.fillStyle = C.rgba(star, 0.5 + 0.5 * s.m); ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, TAU); ctx.fill();
+        if (s.m > 0.7) { // brightest stars get small cross flares
+          ctx.strokeStyle = C.rgba(star, 0.7); ctx.lineWidth = lw * 0.8;
+          ctx.beginPath(); ctx.moveTo(s.x - rr * 3, s.y); ctx.lineTo(s.x + rr * 3, s.y); ctx.moveTo(s.x, s.y - rr * 3); ctx.lineTo(s.x, s.y + rr * 3); ctx.stroke();
+        }
+      }
+      // constellations: chains through nearby bright stars
+      const bright = stars.filter((s) => s.m > 0.05);
+      ctx.strokeStyle = C.rgba(ink, 0.9); ctx.lineWidth = lw * 1.8; ctx.lineCap = 'round';
+      const used = new Set();
+      for (let c = 0; c < p.const && bright.length; c++) {
+        let cur = rng.pick(bright);
+        if (used.has(cur)) continue;
+        const chain = [cur]; used.add(cur);
+        const len = rng.int(4, 8);
+        for (let k = 0; k < len; k++) {
+          let best = null, bd = Infinity;
+          for (const s of bright) {
+            if (used.has(s)) continue;
+            const d = Math.hypot(s.x - cur.x, s.y - cur.y);
+            if (d > R * 0.05 && d < bd && d < R * 0.3) { bd = d; best = s; }
+          }
+          if (!best) break;
+          chain.push(best); used.add(best); cur = best;
+        }
+        if (chain.length < 3) continue;
+        ctx.beginPath(); chain.forEach((s, i) => (i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y))); ctx.stroke();
+        if (rng.chance(0.35) && chain.length > 4) { ctx.beginPath(); ctx.moveTo(chain[1].x, chain[1].y); ctx.lineTo(chain[chain.length - 1].x, chain[chain.length - 1].y); ctx.stroke(); }
+        for (const s of chain) { ctx.fillStyle = C.rgba(ink); ctx.beginPath(); ctx.arc(s.x, s.y, u * 0.0035, 0, TAU); ctx.fill(); }
+      }
+      if (p.grid) {
+        // outer ring with degree ticks
+        ctx.strokeStyle = C.rgba(ink); ctx.lineWidth = lw * 1.6;
+        ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, cy, R * 1.06, 0, TAU); ctx.stroke();
+        ctx.lineWidth = lw;
+        for (let i = 0; i < 360; i += 2) {
+          const a = (i / 360) * TAU, l = i % 30 === 0 ? 0.06 : i % 10 === 0 ? 0.035 : 0.018;
+          ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * R * (1 + l), cy + Math.sin(a) * R * (1 + l)); ctx.stroke();
+        }
+        // small ornamental compass points
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * TAU - Math.PI / 2, x = cx + Math.cos(a) * R * 1.12, y = cy + Math.sin(a) * R * 1.12, s = u * 0.014;
+          ctx.fillStyle = C.rgba(ink);
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * s * 1.6, y + Math.sin(a) * s * 1.6); ctx.lineTo(x + Math.cos(a + Math.PI / 2) * s * 0.5, y + Math.sin(a + Math.PI / 2) * s * 0.5);
+          ctx.lineTo(x - Math.cos(a) * s * 0.4, y - Math.sin(a) * s * 0.4); ctx.lineTo(x - Math.cos(a + Math.PI / 2) * s * 0.5, y - Math.sin(a + Math.PI / 2) * s * 0.5); ctx.closePath(); ctx.fill();
+        }
+      }
+      // stars beyond the chart, scattered faintly
+      for (let i = 0; i < 300 * t.aspect; i++) {
+        const x = rng.random() * w, y = rng.random() * h;
+        if (Math.hypot(x - cx, y - cy) < R * 1.2) continue;
+        ctx.fillStyle = C.rgba(star, rng.range(0.1, 0.5)); ctx.beginPath(); ctx.arc(x, y, u * 0.001 * (1 + Math.pow(rng.random(), 6) * 3), 0, TAU); ctx.fill();
+      }
+      A.draw.paper(ctx, t, C.lum(bg) > 0.5 ? 1 : 0.25);
+    },
+  });
+})();
