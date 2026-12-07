@@ -1242,7 +1242,7 @@ void main(){
         planetAt: (R, side) => { pSide = side; return [side * rng.range(0.12, 0.3) * t.aspect, rng.range(0.14, 0.3) - R * 0.1]; },
       });
       const planetGen = A.byId('planet');
-      await planetGen.render(ctx, Object.assign(sub, { shade: t.shade }), A.resolveParams(planetGen, { size: p.planet, rings: rng.chance(0.65) ? 'yes' : 'no', stars: 1.2, atmo: 1, moon: rng.chance(0.5) }));
+      await planetGen.render(ctx, Object.assign(sub, { shade: t.shade }), A.resolveParams(planetGen, { size: Math.min(p.planet * 0.72, 1.3), type: rng.pick(['gas', 'gas', 'ice', 'terran']), rings: rng.chance(0.65) ? 'yes' : 'no', stars: 1.2, atmo: 1, moon: rng.chance(0.5) }));
       // tint the sky toward this world's colour
       ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = C.rgba(sky, 0.6); ctx.fillRect(0, 0, w, h); ctx.restore();
       if (p.suns) {

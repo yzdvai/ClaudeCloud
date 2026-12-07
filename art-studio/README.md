@@ -53,7 +53,7 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | ![Total eclipse](gallery/moon-d4.jpg) | ![Milky Way over a bare tree](gallery/milkyway-q7.jpg) | ![Hyperspace with a twist](gallery/warp-s8.jpg) |
 | ![Lone peak above a sea of clouds](gallery/alpine-p2.jpg) | ![Golden lake among snowy peaks](gallery/alpine-p8.jpg) | ![Northern lights over a lake](gallery/aurora-q7.jpg) |
 | ![Tropical ocean](gallery/ocean-s9.jpg) | ![Underwater light rays](gallery/underwater-t1.jpg) | ![Lightning over the sea](gallery/storm-b2.jpg) |
-| ![Red dunes at sunset](gallery/dunes-k2.jpg) | ![Winter cabin at night](gallery/cabin-cb1.jpg) | ![Ink mountains](gallery/ink-a1.jpg) |
+| ![Red dunes at sunset](gallery/dunes-k6.jpg) | ![Winter cabin at night](gallery/cabin-cb1.jpg) | ![Ink mountains](gallery/ink-a1.jpg) |
 | ![Cherry blossom at dusk](gallery/blossom-a1.jpg) | ![City lights](gallery/city-g1.jpg) | ![Rain on a window](gallery/rain-c3.jpg) |
 | ![Synthwave](gallery/synthwave-b2.jpg) | ![Fractal](gallery/fractal-q7.jpg) | ![Flow field](gallery/flow-q7.jpg) |
 | ![Pearl glossy shapes](gallery/blobs-bl5.jpg) | ![Geode](gallery/geode-b2.jpg) | ![Malachite marble](gallery/marble-c3.jpg) |

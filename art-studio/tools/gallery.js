@@ -6,7 +6,7 @@ const SHOTS = [
   ['moon', 'd4', {}, {}], ['milkyway', 'q7', { ground: 'tree' }, {}], ['warp', 's8', { look: 'Gold', twist: -1.66, density: 0.56, speed: 1.25 }, {}],
   ['alpine', 'p2', {}, {}], ['alpine', 'p8', {}, {}], ['aurora', 'q7', {}, {}],
   ['ocean', 's9', {}, {}], ['underwater', 't1', { look: 'Deep blue' }, {}], ['storm', 'b2', {}, {}],
-  ['dunes', 'k2', {}, {}], ['cabin', 'cb1', { look: 'Moonlit' }, {}], ['ink', 'a1', {}, {}],
+  ['dunes', 'k6', {}, {}], ['cabin', 'cb1', { look: 'Moonlit' }, {}], ['ink', 'a1', {}, {}],
   ['blossom', 'a1', {}, {}], ['city', 'g1', {}, { glow: 0.4 }], ['rain', 'c3', {}, {}],
   ['synthwave', 'b2', {}, { glow: 0.5 }], ['fractal', 'q7', {}, {}], ['flow', 'q7', {}, {}],
   ['blobs', 'bl5', { mat: 'pearl' }, {}], ['geode', 'b2', {}, {}], ['marble', 'c3', {}, {}],
