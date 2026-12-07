@@ -6256,6 +6256,109 @@ void main(){
   }
 })();
 
+/* ============================ FLOWER FIELDS ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const FIELDS = {
+    'Lavender': { sky: ['#6f8fd0', '#e8c6d8', '#ffe3c2'], flower: ['#8a6cd1', '#a98ae0', '#6f4fb8'], gap: '#5a7a3a', far: '#9aa0c8', sun: '#fff1d6' },
+    'Sunflowers': { sky: ['#4f8fd8', '#a8d4f2', '#fff3d0'], flower: ['#ffc21a', '#ffb000', '#ffd84a'], gap: '#4f6a2a', far: '#a8b880', sun: '#ffffff' },
+    'Tulips': { sky: ['#7fb0e8', '#cfe6f6', '#fff6e8'], flower: ['#ff3d5a', '#ff8a3d', '#ffd23f', '#ff6fa8', '#ffffff'], gap: '#3f6a2a', far: '#9ab880', sun: '#ffffff' },
+    'Poppies at dusk': { sky: ['#2c2a5a', '#c0608a', '#ffb070'], flower: ['#e8302a', '#ff5a3a', '#c41f2a'], gap: '#3a4a2a', far: '#8a6a7a', sun: '#ffe0b0' },
+  };
+  A.register({
+    id: 'fields', name: 'Flower Fields', category: 'Nature', blurb: 'Rows of blooms running to the horizon',
+    fx: { grain: 0.16, vignette: 0.2, glow: 0.2 },
+    params: [
+      P.select('look', 'Flowers', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(FIELDS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('rows', 'Rows', 8, 30, 16, 1),
+      P.range('horizon', 'Horizon', 0.3, 0.6, 0.45),
+      P.toggle('house', 'Farmhouse', true),
+      P.toggle('tree', 'Lone tree', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const lk = FIELDS[rng.or(p.look, rng.pick(Object.keys(FIELDS)), p.look)];
+      const sky = lk.sky.map(C.hex), fl = lk.flower.map(C.hex), gap = C.hex(lk.gap), far = C.hex(lk.far), sun = C.hex(lk.sun);
+      const hy = h * p.horizon;
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, hy, [[0, C.rgba(sky[0])], [0.6, C.rgba(sky[1])], [1, C.rgba(sky[2])]]);
+      ctx.fillRect(0, 0, w, hy + 2);
+      const sx = w * rng.range(0.25, 0.75), sy = hy - h * rng.range(0.04, 0.16);
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, u * 0.7);
+      g.addColorStop(0, C.rgba(sun, 0.85)); g.addColorStop(0.08, C.rgba(sun, 0.5)); g.addColorStop(1, C.rgba(sun, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, hy);
+      // soft clouds
+      for (let i = 0; i < 5; i++) {
+        const cx = rng.random() * w, cy = hy * rng.range(0.15, 0.6), cw = u * rng.range(0.25, 0.55);
+        const cg = ctx.createRadialGradient(cx, cy, 0, cx, cy, cw / 2);
+        cg.addColorStop(0, 'rgba(255,255,255,0.45)'); cg.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(1, 0.25); ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(0, 0, cw / 2, 0, TAU); ctx.fill(); ctx.restore();
+      }
+      // distant tree line and hills
+      const ridge = A.ridge(t, hy, u * 0.03, 0.5);
+      ctx.fillStyle = C.rgba(far);
+      ctx.beginPath(); A.draw.smoothPath(ctx, ridge, false); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 40 * t.aspect; i++) {
+        const x = rng.random() * w, r = u * rng.range(0.006, 0.014);
+        ctx.fillStyle = C.rgba(C.lerp(far, [40, 60, 40], 0.35)); ctx.beginPath(); ctx.arc(x, hy - r * 0.4, r, 0, TAU); ctx.fill();
+      }
+      // vanishing point near the sun for a strong perspective
+      const vx = sx + rng.range(-0.15, 0.15) * w, vy = hy;
+      // ground under the rows
+      ctx.fillStyle = C.rgba(gap); ctx.fillRect(0, hy, w, h - hy);
+      if (p.house) {
+        const hx = w * rng.range(0.15, 0.85), hs = u * 0.035;
+        ctx.fillStyle = C.rgba(C.lerp(far, [250, 245, 235], 0.5));
+        ctx.fillRect(hx - hs, hy - hs * 0.9, hs * 2, hs * 0.9);
+        ctx.fillStyle = C.rgba(C.lerp(far, [150, 60, 40], 0.6));
+        ctx.beginPath(); ctx.moveTo(hx - hs * 1.15, hy - hs * 0.9); ctx.lineTo(hx, hy - hs * 1.6); ctx.lineTo(hx + hs * 1.15, hy - hs * 0.9); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = C.rgba(C.lerp(far, [40, 60, 40], 0.5));
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(hx + hs * (1.8 + i * 0.7), hy - hs * (0.7 + i * 0.1), hs * 0.4, hs * (0.9 + i * 0.15), 0, 0, TAU); ctx.fill(); }
+      }
+      // converging rows of flowers: each row a wedge from the vanishing point to the bottom edge
+      const n = p.rows;
+      const spread = w * 6;
+      for (let r = 0; r < n; r++) {
+        const x0 = vx - spread / 2 + (spread * (r + 0.18)) / n, x1 = vx - spread / 2 + (spread * (r + 0.82)) / n;
+        // fill the row band with flower colour, darker toward the horizon
+        const rg = ctx.createLinearGradient(0, hy, 0, h);
+        const base = fl[r % fl.length];
+        rg.addColorStop(0, C.rgba(C.lerp(base, far, 0.55))); rg.addColorStop(0.35, C.rgba(base)); rg.addColorStop(1, C.rgba(C.mul(base, 0.85)));
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.moveTo(vx + (x0 - vx) * 0.002, vy); ctx.lineTo(x0, h); ctx.lineTo(x1, h); ctx.lineTo(vx + (x1 - vx) * 0.002, vy); ctx.closePath(); ctx.fill();
+      }
+      // individual blossoms in the foreground, getting bigger toward the bottom
+      const blooms = Math.round(1400 * t.aspect);
+      for (let i = 0; i < blooms; i++) {
+        const k = Math.pow(rng.random(), 0.55);             // depth: 0 far .. 1 near
+        const y = hy + (h - hy) * k;
+        const rowF = rng.random() * n;
+        const xAtBottom = vx - spread / 2 + (spread * (Math.floor(rowF) + 0.18 + 0.64 * (rowF % 1))) / n;
+        const x = vx + (xAtBottom - vx) * k;
+        if (x < -20 || x > w + 20) continue;
+        const s = u * (0.002 + 0.02 * k * k);
+        const c = fl[Math.floor(rowF) % fl.length];
+        ctx.fillStyle = C.rgba(C.lerp(c, [255, 255, 255], rng.range(0, 0.25)));
+        if (lk === FIELDS['Sunflowers'] && k > 0.55) {
+          for (let pI = 0; pI < 10; pI++) { const a = (pI / 10) * TAU; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * s * 0.7, y + Math.sin(a) * s * 0.7 * 0.8, s * 0.45, s * 0.18, a, 0, TAU); ctx.fill(); }
+          ctx.fillStyle = '#5a3a10'; ctx.beginPath(); ctx.arc(x, y, s * 0.42, 0, TAU); ctx.fill();
+        } else if (lk === FIELDS['Lavender']) {
+          ctx.beginPath(); ctx.ellipse(x, y - s, s * 0.35, s * 1.4, 0, 0, TAU); ctx.fill();
+        } else { ctx.beginPath(); ctx.arc(x, y, s * 0.8, 0, TAU); ctx.fill(); }
+      }
+      if (p.tree) {
+        const tx = rng.chance(0.5) ? w * rng.range(0.08, 0.22) : w * rng.range(0.78, 0.92);
+        const ty = hy + (h - hy) * 0.03, ts = u * 0.1;
+        const dark = C.rgba(C.lerp(far, [20, 30, 20], 0.7));
+        ctx.fillStyle = dark; ctx.fillRect(tx - ts * 0.04, ty - ts * 0.55, ts * 0.08, ts * 0.57);
+        for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(tx + rng.range(-0.35, 0.35) * ts, ty - ts * (0.6 + rng.range(0, 0.4)), ts * rng.range(0.22, 0.34), 0, TAU); ctx.fill(); }
+      }
+      A.draw.paper(ctx, t, 0.3);
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -6704,7 +6807,8 @@ void main(){
     bokeh: 'bokeh lights fairy-lights festive christmas holiday sparkle sparkles',
     blossom: 'cherry blossom blossoms sakura flowers flower spring branch plum',
     city: 'city skyline urban buildings skyscrapers downtown metropolis',
-    hills: 'hills countryside tuscany fields farm meadow lavender-fields village rolling',
+    hills: 'hills countryside tuscany farm village rolling cypress',
+    fields: 'fields field lavender lavender-fields sunflower sunflowers tulip tulips poppy poppies flower-field provence',
     storm: 'storm lightning thunder thunderstorm thunderbolt bolt stormy-sky',
     geode: 'geode agate amethyst crystal crystals gem gemstone quartz mineral',
     blobs: '3d shapes blob blobs glossy chrome metaballs spheres liquid-metal clay abstract-3d',

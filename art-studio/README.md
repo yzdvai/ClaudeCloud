@@ -24,7 +24,7 @@ No install, no account, no uploads: everything is generated on your own device.
 
 Every picture has a variation code. The same style, code and settings give the same picture at any size, so a preview you like downloads exactly as you saw it, only sharper.
 
-## 50 styles
+## 51 styles
 
 | Space | Nature | Art | Abstract |
 |---|---|---|---|
@@ -42,6 +42,7 @@ Every picture has a variation code. The same style, code and settings give the s
 |   | Tropical Beach | Star Chart | Neon Trails |
 |   | Dreamy Clouds | Boho Retro | Ridgelines |
 |   | Coral Reef | Zen Garden |   |
+|   | Flower Fields |   |   |
 
 ## Gallery
 
