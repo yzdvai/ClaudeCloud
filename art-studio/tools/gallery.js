@@ -10,7 +10,8 @@ const SHOTS = [
   ['blossom', 'a1', {}, {}], ['city', 'g1', {}, { glow: 0.4 }], ['rain', 'c3', {}, {}],
   ['synthwave', 'b2', {}, { glow: 0.5 }], ['fractal', 'q7', {}, {}], ['flow', 'q7', {}, {}],
   ['blobs', 'bl5', { mat: 'pearl' }, {}], ['geode', 'b2', {}, {}], ['marble', 'c3', {}, {}],
-  ['mandala', 'r8', {}, {}], ['alpine', 'p2', {}, { effect: 'oil', effectAmt: 0.5 }], ['nebula', 'r8', {}, { effect: 'kaleido', effectAmt: 0.35 }],
+  ['mandala', 'r8', {}, {}], ['volcano', 'v4', { look: 'Night eruption', lava: 1 }, {}], ['beach', 'bh1', { look: 'Sunset' }, {}], ['alien', 'al4', { look: 'Ice giant' }, {}],
+  ['starchart', 'sc1', { look: 'Navy & gold' }, {}], ['clouds', 'cl1', { look: 'Sunset fire' }, {}], ['boho', 'bo3', { motif: 'sun' }, {}], ['alpine', 'p2', {}, { effect: 'oil', effectAmt: 0.5 }], ['nebula', 'r8', {}, { effect: 'kaleido', effectAmt: 0.35 }],
 ];
 (async () => {
   const out = path.resolve(__dirname, '../gallery');

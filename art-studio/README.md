@@ -17,12 +17,13 @@ No install, no account, no uploads: everything is generated on your own device.
 2. Press **New variation** (<kbd>Space</kbd>) for a fresh take, or the **grid button** (<kbd>O</kbd>) to see 8 options side by side and pick one. **Shuffle colors** (<kbd>C</kbd>) keeps the scene and changes only its colors.
 3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
 4. Add a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope), glow, brightness, contrast, saturation, warmth, film grain and vignette.
-5. **Download** as PNG or JPG. Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
-6. **Live** (<kbd>L</kbd>): 19 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
+5. **Download** as PNG or JPG, or download a **matching set** (desktop, phone and tablet versions of the same artwork in one .zip). Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
+6. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
+7. **Live** (<kbd>L</kbd>): 21 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
 
 Every picture has a variation code. The same style, code and settings give the same picture at any size, so a preview you like downloads exactly as you saw it, only sharper.
 
-## 38 styles
+## 45 styles
 
 | Space | Nature | Art | Abstract |
 |---|---|---|---|
@@ -33,10 +34,12 @@ Every picture has a variation code. The same style, code and settings give the s
 | Milky Way | Ocean Horizon | Low Poly | Silk |
 | Moon & Eclipse | Misty Forest | Stained Glass | Fractal Bloom |
 | Hyperspace | Rolling Hills | Mandala | Circle Packing |
-| | Underwater | Bauhaus | Bokeh Lights |
+| Alien World | Underwater | Bauhaus | Bokeh Lights |
 | | Lightning Storm | Cherry Blossom | Rainy Window |
 | | Winter Cabin | City Lights | Geode |
-| | | | Glossy Shapes (3D) |
+| | Volcano | Patterns | Glossy Shapes (3D) |
+| | Tropical Beach | Star Chart | |
+| | Dreamy Clouds | Boho Retro | |
 
 ## Gallery
 
@@ -53,6 +56,8 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | ![Synthwave](gallery/synthwave-b2.jpg) | ![Fractal](gallery/fractal-q7.jpg) | ![Flow field](gallery/flow-q7.jpg) |
 | ![Pearl glossy shapes](gallery/blobs-bl5.jpg) | ![Geode](gallery/geode-b2.jpg) | ![Malachite marble](gallery/marble-c3.jpg) |
 | ![Mandala](gallery/mandala-r8.jpg) | ![Oil paint effect](gallery/alpine-p2-oil.jpg) | ![Kaleidoscope effect](gallery/nebula-r8-kaleido.jpg) |
+| ![Volcano at night](gallery/volcano-v4.jpg) | ![Tropical beach at sunset](gallery/beach-bh1.jpg) | ![Alien world](gallery/alien-al4.jpg) |
+| ![Star chart](gallery/starchart-sc1.jpg) | ![Dreamy clouds](gallery/clouds-cl1.jpg) | ![Boho retro sun](gallery/boho-bo3.jpg) |
 
 ## How it's made
 
@@ -74,7 +79,8 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | `js/gen-art.js` | Flow field, watercolor, ink, paper cut, low poly, stained glass, mandala, Bauhaus |
 | `js/gen-abstract.js` | Aura, marble, topography, synthwave, silk, fractal, circle packing |
 | `js/gen-extra.js` | Bokeh, cherry blossom, city lights, rolling hills, rainy window, underwater |
-| `js/gen-more.js` | Lightning storm, geode, hyperspace, glossy shapes, winter cabin |
+| `js/gen-more.js` | Lightning storm, geode, hyperspace, glossy shapes, winter cabin, volcano, patterns, tropical beach, star chart, boho retro, dreamy clouds, alien world |
+| `js/zip.js` | A tiny ZIP writer for matching-set downloads |
 | `js/effects.js` | Oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope |
 | `js/describe.js` | Turns a short description into a style and settings (keyword matching, offline) |
 | `js/app.js` | The user interface |
