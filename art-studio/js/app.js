@@ -29,7 +29,7 @@
 
   const S = {
     cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 },
-    format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
+    format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700 && Math.max(screen.width, screen.height) <= 1400 ? 'tablet' : 'desktop')), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
   const timings = store.get('timings', {});
@@ -205,9 +205,14 @@
   /* ---------- preview rendering ---------- */
   const view = $('view');
   let busy = false, token = 0, renderTimer = null;
+  const stacked = () => window.innerWidth <= 900 || (window.innerWidth <= 1180 && window.innerHeight > window.innerWidth);
   function previewDims() {
     const st = $('stage');
-    const pad = window.innerWidth <= 900 ? 24 : 44;
+    if (stacked()) { // stage hugs the picture instead of leaving bands
+      const want = Math.min(window.innerHeight * 0.72, 900, (st.clientWidth - 24) / aspect() + 24);
+      st.style.height = Math.max(160, Math.round(want)) + 'px';
+    } else st.style.height = '';
+    const pad = window.innerWidth <= 900 || (window.innerWidth <= 1180 && window.innerHeight > window.innerWidth) ? 24 : 44;
     const availW = st.clientWidth - pad, availH = st.clientHeight - pad;
     const a = aspect();
     let cw = availW, ch = cw / a;

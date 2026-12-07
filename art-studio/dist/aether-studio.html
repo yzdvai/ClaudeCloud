@@ -164,13 +164,13 @@ dialog.opts{width:min(1100px,96vw)}
 
 @media (max-width:1100px){.app{grid-template-columns:236px minmax(0,1fr) 256px}#btnBack,#btnNext{display:none}.left{padding:12px}.right{padding:12px 12px 24px}}
 @media (max-width:1320px) and (min-width:901px){#btnSurprise .t{display:none}#btnSurprise{padding:0;width:46px}.actions{gap:6px}}
-@media (max-width:900px){
+@media (max-width:900px), (max-width:1180px) and (orientation:portrait){
   body{overflow:auto}
   .app{display:flex;flex-direction:column;height:auto;min-height:100dvh}
   header{position:sticky;top:0;z-index:5;height:56px;flex:none}
   .brand small{display:none}
   main{order:1}
-  .stage{height:min(66vh,640px);padding:12px}
+  .stage{height:min(66vh,900px);padding:12px}
   .left{order:2;border:0;padding:12px 14px}
   .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
   .card{flex:none;width:150px;scroll-snap-align:start}
@@ -6938,7 +6938,7 @@ void main(){
 
   const S = {
     cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 },
-    format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : 'desktop'), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
+    format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700 && Math.max(screen.width, screen.height) <= 1400 ? 'tablet' : 'desktop')), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
     history: [], hIndex: -1, favs: store.get('favs', []),
   };
   const timings = store.get('timings', {});
@@ -7114,9 +7114,14 @@ void main(){
   /* ---------- preview rendering ---------- */
   const view = $('view');
   let busy = false, token = 0, renderTimer = null;
+  const stacked = () => window.innerWidth <= 900 || (window.innerWidth <= 1180 && window.innerHeight > window.innerWidth);
   function previewDims() {
     const st = $('stage');
-    const pad = window.innerWidth <= 900 ? 24 : 44;
+    if (stacked()) { // stage hugs the picture instead of leaving bands
+      const want = Math.min(window.innerHeight * 0.72, 900, (st.clientWidth - 24) / aspect() + 24);
+      st.style.height = Math.max(160, Math.round(want)) + 'px';
+    } else st.style.height = '';
+    const pad = window.innerWidth <= 900 || (window.innerWidth <= 1180 && window.innerHeight > window.innerWidth) ? 24 : 44;
     const availW = st.clientWidth - pad, availH = st.clientHeight - pad;
     const a = aspect();
     let cw = availW, ch = cw / a;
