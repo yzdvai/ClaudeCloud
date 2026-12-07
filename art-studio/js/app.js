@@ -399,6 +399,13 @@
     scheduleRender(0, true);
     toast('Colors: ' + o.label);
   }
+  function remix() {
+    const r = A.rng(A.newSeed());
+    S.params = A.randomParams(S.gen, r);
+    buildControls();
+    scheduleRender(0, true);
+    toast('Remixed the settings');
+  }
   function newVariation() { S.seed = A.newSeed(); $('seed').value = S.seed; scheduleRender(0, true); }
 
   /* ---------- options grid: render several seeds small and let the person pick ---------- */
@@ -634,6 +641,7 @@
   $('btnSurprise').onclick = surprise;
   $('btnOptions').onclick = showOptions;
   $('btnColors').onclick = shuffleColors;
+  $('btnRemix').onclick = remix;
   $('lockToggle').onchange = () => { store.set('lock', $('lockToggle').checked); syncLock(); };
   $('lockToggle').checked = !!store.get('lock', false);
   $('btnLive').onclick = () => setLive(!liveOn);
@@ -661,6 +669,7 @@
     else if (k === 's' || k === 'r') surprise();
     else if (k === 'o') showOptions();
     else if (k === 'c') shuffleColors();
+    else if (k === 'm') remix();
     else if (k === 'l' && S.gen.animated) setLive(!liveOn);
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
