@@ -46,13 +46,27 @@
     clouds: 'clouds cloudy cloudscape sky dreamy pastel-sky cotton-candy heaven fluffy',
     alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
     comet: 'comet comets shooting-star meteor tail halley',
-    neon: 'neon light-trails light-painting long-exposure glowing-lines laser lasers cyberpunk',
+    neon: 'light-trails light-painting long-exposure glowing-lines laser lasers neon-trails neon-lines',
     zen: 'zen garden zen-garden raked sand stones rocks calm meditation tranquil',
     ridgelines: 'ridgeline ridgelines lines line-art waveform pulsar minimal-lines stacked-lines',
     reef: 'reef coral corals coral-reef anemone tropical-fish snorkel aquarium',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
+  };
+  // mood and colour words that suggest a set of styles when no style is named
+  const MOODS = {
+    space: ['nebula', 'galaxy', 'planet', 'milkyway', 'blackhole', 'comet'], cosmos: ['nebula', 'galaxy', 'milkyway'], universe: ['nebula', 'galaxy'], stars: ['milkyway', 'starchart', 'nebula'],
+    relaxing: ['clouds', 'zen', 'beach', 'layers', 'aura'], calm: ['zen', 'clouds', 'layers', 'aura', 'ocean'], peaceful: ['zen', 'layers', 'clouds'], cozy: ['cabin', 'rain', 'bokeh'], dreamy: ['clouds', 'aura', 'bokeh', 'silk'],
+    fire: ['volcano', 'fractal', 'neon'], hot: ['volcano', 'dunes'], water: ['ocean', 'underwater', 'reef', 'rain'], sea: ['ocean', 'underwater', 'beach'],
+    japan: ['ink', 'blossom', 'zen', 'patterns'], japanese: ['ink', 'blossom', 'zen'], chinese: ['ink'],
+    dark: ['blackhole', 'nebula', 'city', 'neon', 'milkyway'], night: ['milkyway', 'city', 'aurora', 'cabin', 'comet'], black: ['blackhole', 'ridgelines'],
+    cute: ['boho', 'clouds', 'blossom', 'hills', 'patterns'], pretty: ['blossom', 'aura', 'clouds'], colorful: ['reef', 'aura', 'bauhaus', 'patterns', 'fractal', 'neon'], colourful: ['reef', 'aura', 'bauhaus', 'patterns'],
+    purple: ['nebula', 'aura', 'silk', 'neon'], pink: ['blossom', 'aura', 'clouds'], blue: ['ocean', 'underwater', 'aura', 'nebula'], green: ['aurora', 'forest', 'marble'], red: ['volcano', 'dunes'], gold: ['marble', 'starchart', 'mandala'], orange: ['dunes', 'volcano', 'boho'],
+    minimal: ['boho', 'ridgelines', 'layers', 'aura'], minimalist: ['boho', 'ridgelines', 'layers', 'aura'], simple: ['aura', 'boho', 'layers'], elegant: ['marble', 'silk', 'ink', 'starchart'],
+    abstract: ['aura', 'marble', 'flow', 'blobs', 'silk', 'fractal'], neon: ['neon', 'synthwave', 'city'], cyberpunk: ['city', 'neon', 'synthwave'], glow: ['neon', 'bokeh'], geometric: ['bauhaus', 'lowpoly', 'patterns', 'mandala'], futuristic: ['warp', 'neon', 'synthwave', 'blobs'],
+    nature: ['alpine', 'forest', 'layers', 'ocean', 'hills'], landscape: ['alpine', 'layers', 'hills', 'dunes'], scenery: ['alpine', 'layers', 'ocean'],
+    white: ['clouds', 'marble', 'ink'], 'black-and-white': ['ink', 'ridgelines', 'topo'], monochrome: ['ink', 'ridgelines', 'topo'],
   };
   const SYN = {
     pink: ['rose', 'sakura', 'pink', 'candy', 'peach', 'orchid', 'rose quartz'],
@@ -121,13 +135,26 @@
       sc += rng.random() * 0.01;
       if (sc > bestScore) { bestScore = sc; best = id; }
     }
-    // "painting of a galaxy" etc: an effect word with no style word keeps the style random
+    // no style named: use mood and colour words, else pick something at random
+    let moodHit = false;
+    if (!best || bestScore < 1) {
+      const votes = {};
+      for (const w of set) { const m = MOODS[w] || MOODS[stem(w)]; if (m) m.forEach((id, i) => { votes[id] = (votes[id] || 0) + 1 / (i + 1) + rng.random() * 0.5; }); }
+      const top = Object.entries(votes).filter(([id]) => A.byId(id)).sort((a, b) => b[1] - a[1])[0];
+      if (top) { best = top[0]; moodHit = true; }
+    }
     if (!best) best = rng.pick(A.generators).id;
     const gen = A.byId(best);
     // 2. settings: choose select options whose labels match the description
     const params = {};
-    const own = new Set(TAGS[best] ? TAGS[best].split(' ') : []);
-    const pw = words.filter((w) => !own.has(w) && !own.has(stem(w)));
+    // words that only chose the style shouldn't also pick a colour/look; words that name an option still count
+    const own = new Set((TAGS[best] ? TAGS[best].split(' ') : []).concat(moodHit ? [...set] : []));
+    const optionWords = new Set();
+    for (const p of gen.params || []) if (p.type === 'select') for (const o of p.options) if (o.value !== 'auto') o.label.toLowerCase().split(/[\s&]+/).forEach((x) => optionWords.add(x));
+    // a word that both chose the style and appears inside a longer option name ("fire" in "Blue fire",
+    // "ink" in "Night ink") shouldn't pick that option on its own
+    const multiOnly = (w) => { for (const p of gen.params || []) if (p.type === 'select') for (const o of p.options) { const parts = o.label.toLowerCase().split(/[\s&]+/); if (parts.length === 1 && parts[0] === w) return false; } return true; };
+    const pw = words.filter((w) => (optionWords.has(w) && !(own.has(w) && multiOnly(w))) || (!own.has(w) && !own.has(stem(w))));
     for (const p of gen.params || []) {
       if (p.type === 'select') {
         let pick = null, ps = 0;
@@ -162,6 +189,6 @@
     for (const w of set) { const k = w.replace(/-/g, '_'); if (EFFECTS[w]) effect = EFFECTS[w]; else if (EFFECTS[k]) effect = EFFECTS[k]; }
     let format = null;
     for (const w of words) if (FORMATS[w]) format = FORMATS[w];
-    return { gen: best, params, effect, format, matched: bestScore >= 1 };
+    return { gen: best, params, effect, format, matched: bestScore >= 1 || moodHit };
   };
 })();
