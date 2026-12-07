@@ -82,7 +82,12 @@
 
   async function makeThumbs() {
     const todo = A.generators.filter((g) => !thumbCache[g.id] && (GL_OK || !g.gl));
-    for (const g of todo) {
+    for (;;) {
+      // always paint the visible tab's cards first
+      const left = todo.filter((g) => !thumbCache[g.id] && !g._thumbTried);
+      if (!left.length) break;
+      const g = left.find((x) => x.category === S.cat) || left[0];
+      g._thumbTried = true;
       await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 60)));
       while (busy) await new Promise((r) => setTimeout(r, 150));
       try {
