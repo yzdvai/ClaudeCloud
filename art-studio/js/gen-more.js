@@ -1130,3 +1130,83 @@ void main(){
     },
   });
 })();
+
+/* ============================ DREAMY CLOUDS ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const f = (hex) => C.f(C.hex(hex));
+  const SKIES = {
+    'Cotton candy': { top: '#7fb3f0', bot: '#ffc9d9', lit: '#ffffff', shade: '#c7a9d8', sun: '#fff0e6' },
+    'Golden hour': { top: '#4f6fb5', bot: '#ffc27a', lit: '#fff3dc', shade: '#d98a7a', sun: '#ffd28a' },
+    'Lavender': { top: '#7a6fc8', bot: '#f2c4e0', lit: '#fbf3ff', shade: '#9f8ac9', sun: '#ffe8f4' },
+    'Clear day': { top: '#2f7fd8', bot: '#bfe3fb', lit: '#ffffff', shade: '#a9bfd8', sun: '#ffffff' },
+    'Sunset fire': { top: '#3a2f6e', bot: '#ff8a4a', lit: '#ffd0a0', shade: '#8a3a5a', sun: '#ffb070' },
+    'Mint dream': { top: '#5ab0c8', bot: '#d9f5e8', lit: '#ffffff', shade: '#9fc8c0', sun: '#fffbe8' },
+  };
+  A.register({
+    animated: true,
+    id: 'clouds', name: 'Dreamy Clouds', category: 'Nature', blurb: 'A soft sea of pastel clouds',
+    fx: { grain: 0.18, vignette: 0.1, glow: 0.2 },
+    params: [
+      P.select('look', 'Sky', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(SKIES).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('layers', 'Layers', 2, 6, 4, 1),
+      P.range('cover', 'Height', 0.6, 1.6, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const s = SKIES[rng.or(p.look, rng.pick(Object.keys(SKIES)), p.look)];
+      const top = C.hex(s.top), bot = C.hex(s.bot), lit = C.hex(s.lit), shade = C.hex(s.shade), sun = C.hex(s.sun);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, h, [[0, C.rgba(top)], [1, C.rgba(bot)]]);
+      ctx.fillRect(0, 0, w, h);
+      const sx = w * rng.range(0.2, 0.8), sy = h * rng.range(0.12, 0.3);
+      let g = ctx.createRadialGradient(sx, sy, 0, sx, sy, u * 0.6);
+      g.addColorStop(0, C.rgba(sun, 0.75)); g.addColorStop(0.15, C.rgba(sun, 0.3)); g.addColorStop(1, C.rgba(sun, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = C.rgba(C.lerp(sun, [255, 255, 255], 0.6)); ctx.beginPath(); ctx.arc(sx, sy, u * 0.035, 0, Math.PI * 2); ctx.fill();
+      const n = p.layers;
+      const drift = t.time * u * 0.01;
+      for (let L = 0; L < n; L++) {
+        const k = n === 1 ? 1 : L / (n - 1);                 // 0 far .. 1 near
+        const base = h * (0.42 + 0.5 * k) - (p.cover - 1) * h * 0.25;
+        const rMin = u * (0.03 + 0.07 * k), rMax = u * (0.07 + 0.16 * k);
+        const skyHere = C.lerp(top, bot, base / h);
+        const fade = 0.55 * (1 - k);                           // far clouds melt into the sky
+        const cLit = C.lerp(lit, skyHere, fade), cShade = C.lerp(shade, skyHere, fade * 0.8);
+        // one merged silhouette per layer: circles sitting on the baseline, plus smaller billows on top
+        const puffs = [];
+        let x = -rMax * 2 + ((drift * (0.5 + k)) % (rMax * 2));
+        while (x < w + rMax * 2) {
+          const r = rng.range(rMin, rMax) * (0.75 + 0.5 * Math.abs(Math.sin(x / u * 1.7 + L * 2.3)));
+          puffs.push([x, base, r]);
+          if (rng.chance(0.6)) puffs.push([x + rng.range(-0.3, 0.3) * r, base - r * rng.range(0.55, 0.85), r * rng.range(0.45, 0.65)]);
+          x += r * rng.range(0.8, 1.3);
+        }
+        const lay = document.createElement('canvas'); lay.width = w; lay.height = h;
+        const lc = lay.getContext('2d');
+        lc.fillStyle = '#000';
+        for (const [px, py, r] of puffs) { lc.beginPath(); lc.arc(px, py, r, 0, Math.PI * 2); lc.fill(); }
+        lc.fillRect(0, base, w, h - base);
+        lc.globalCompositeOperation = 'source-atop';
+        // body: lit along the top, shaded toward the base
+        const vg = lc.createLinearGradient(0, base - rMax * 1.6, 0, base + rMax * 0.6);
+        vg.addColorStop(0, C.rgba(C.lerp(cLit, [255, 255, 255], 0.2))); vg.addColorStop(0.55, C.rgba(cLit)); vg.addColorStop(1, C.rgba(cShade));
+        lc.fillStyle = vg; lc.fillRect(0, 0, w, h);
+        // each billow: a soft shadow on the side away from the sun, a soft highlight on the side facing it
+        for (const [px, py, r] of puffs) {
+          const dx = sx - px, dy = sy - py, dl = Math.hypot(dx, dy) || 1;
+          const sh = lc.createRadialGradient(px - (dx / dl) * r * 0.45, py - (dy / dl) * r * 0.45 + r * 0.25, 0, px - (dx / dl) * r * 0.45, py - (dy / dl) * r * 0.45 + r * 0.25, r * 0.9);
+          sh.addColorStop(0, C.rgba(cShade, 0.32)); sh.addColorStop(1, C.rgba(cShade, 0));
+          lc.fillStyle = sh; lc.fillRect(px - r * 2, py - r * 2, r * 4, r * 4);
+          const hi = lc.createRadialGradient(px + (dx / dl) * r * 0.35, py - r * 0.45, 0, px + (dx / dl) * r * 0.35, py - r * 0.45, r * 0.8);
+          hi.addColorStop(0, C.rgba(C.lerp(cLit, sun, 0.3), 0.85)); hi.addColorStop(1, C.rgba(cLit, 0));
+          lc.fillStyle = hi; lc.fillRect(px - r * 2, py - r * 2, r * 4, r * 4);
+        }
+        ctx.drawImage(lay, 0, 0);
+        // soft haze over each farther layer
+        if (L < n - 1) { const hz = ctx.createLinearGradient(0, base - rMax, 0, h); hz.addColorStop(0, C.rgba(skyHere, 0)); hz.addColorStop(1, C.rgba(skyHere, 0.25 * (1 - k))); ctx.fillStyle = hz; ctx.fillRect(0, base - rMax, w, h); }
+        await t.job.yield();
+      }
+    },
+  });
+})();
