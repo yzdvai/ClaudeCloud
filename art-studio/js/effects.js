@@ -306,6 +306,60 @@
     },
   };
 
+  /* ---------- Duotone: map brightness onto two colours ---------- */
+  const DUOS = [['#1a1446', '#ff7a59'], ['#0b2a4a', '#7ef2d8'], ['#2a0f2f', '#ffd166'], ['#101820', '#f2aa4c'], ['#3a0ca3', '#f72585'], ['#14213d', '#e5e5e5'], ['#2b2d42', '#ef233c'], ['#003049', '#fcbf49']];
+  E.duotone = {
+    label: 'Duotone',
+    async apply(ctx, w, h, amt, rng) {
+      const pair = rng.pick(DUOS).map(C.hex);
+      const lo = pair[0], hi = pair[1];
+      const strip = 256;
+      for (let y = 0; y < h; y += strip) {
+        const hh = Math.min(strip, h - y);
+        const id = ctx.getImageData(0, y, w, hh), d = id.data;
+        for (let k = 0; k < d.length; k += 4) {
+          let l = (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+          l = l * l * (3 - 2 * l); // a little contrast
+          const r = lo[0] + (hi[0] - lo[0]) * l, g = lo[1] + (hi[1] - lo[1]) * l, b = lo[2] + (hi[2] - lo[2]) * l;
+          const m = 0.35 + 0.65 * amt; // effect size blends with the original colours
+          d[k] = d[k] + (r - d[k]) * m; d[k + 1] = d[k + 1] + (g - d[k + 1]) * m; d[k + 2] = d[k + 2] + (b - d[k + 2]) * m;
+        }
+        ctx.putImageData(id, 0, y);
+      }
+    },
+  };
+
+  /* ---------- Glitch: RGB split and displaced slices ---------- */
+  E.glitch = {
+    label: 'Glitch',
+    async apply(ctx, w, h, amt, rng) {
+      const u = Math.min(w, h);
+      const src = snapshot(ctx);
+      // channel split: red shifted one way, blue the other
+      const shift = Math.max(1, u * 0.006 * (0.5 + amt * 1.5));
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const tint = (dx, rgb) => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+        x.globalCompositeOperation = 'multiply'; x.fillStyle = rgb; x.fillRect(0, 0, w, h);
+        ctx.drawImage(c, dx, 0);
+      };
+      tint(-shift, '#ff0000'); tint(0, '#00ff00'); tint(shift, '#0000ff');
+      ctx.restore();
+      // horizontal slices pushed sideways
+      const n = Math.round(6 + amt * 18);
+      for (let i = 0; i < n; i++) {
+        const y = rng.random() * h, sh = u * rng.range(0.004, 0.04) * (0.5 + amt), dx = rng.gauss(0, u * 0.03 * (0.5 + amt));
+        ctx.drawImage(ctx.canvas, 0, y, w, sh, dx, y, w, sh);
+      }
+      // faint scanlines
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      const gap = Math.max(2, Math.round(u / 360));
+      for (let y = 0; y < h; y += gap * 2) ctx.fillRect(0, y, w, gap);
+    },
+  };
+
   A.effectList = [{ id: 'none', label: 'None' }].concat(Object.keys(E).map((k) => ({ id: k, label: E[k].label })));
   A.applyEffect = async function (ctx, w, h, fx, rng, job) {
     const e = fx && fx.effect && E[fx.effect];
