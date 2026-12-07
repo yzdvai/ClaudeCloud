@@ -18,8 +18,9 @@ No install, no account, no uploads: everything is generated on your own device.
 3. Adjust the style's sliders, choose a **size** (Desktop, Phone, Tablet, Square, Ultrawide, Poster or your exact screen) and **quality** (HD, 2K, 4K, 8K). For phones, preview it behind a lock-screen clock.
 4. Add **text** (a quote, a name or a date, in five fonts) and a **finish**: an artistic effect (oil paint, pixel art, halftone, screen print, mosaic, pencil sketch, kaleidoscope, duotone, glitch), glow, brightness, contrast, saturation, warmth, film grain and vignette.
 5. **Download** as PNG or JPG, or download a **matching set** (desktop, phone and tablet versions of the same artwork in one .zip). Save favorites with the heart, and step back through recent creations with <kbd>←</kbd> <kbd>→</kbd>.
-6. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
-7. **Live** (<kbd>L</kbd>): 25 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
+6. **Slideshow** (<kbd>P</kbd>): full screen, a new artwork every few seconds, from all styles, one category or your favorites.
+7. **Inspiration** (<kbd>I</kbd>): 18 hand-picked looks plus a **picture of the day** that changes daily and is the same for everyone.
+8. **Live** (<kbd>L</kbd>): 25 styles move — nebula gas drifts, auroras sway, waves roll, snow falls, lightning strikes, warp streaks fly. Choose **Video** to download an 8-second clip (MP4 or WebM, depending on the browser).
 
 Every picture has a variation code. The same style, code and settings give the same picture at any size, so a preview you like downloads exactly as you saw it, only sharper.
 

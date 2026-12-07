@@ -674,6 +674,7 @@
   function fullView() { view.toBlob((b) => b && showImage(b), 'image/png'); }
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input:not([type=range]):not([type=checkbox]), select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (showOn) { if (e.key === 'Escape') stopShow(); else if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); clearTimeout(showTimer); showNext(); } return; }
     if (document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'n') { e.preventDefault(); newVariation(); }
@@ -685,6 +686,7 @@
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
+    else if (k === 'p') startShow();
     else if (k === 'i') { openIdeas(); drawPotd(); }
     else if (k === 'v') fullView();
     else if (k === '?' || k === 'h') $('dlgHelp').showModal();
@@ -750,6 +752,51 @@
   $('btnIdeas').onclick = () => { openIdeas(); drawPotd(); };
   $('filter').oninput = () => buildCards();
   $('dlgIdeas').addEventListener('close', () => { ideaToken++; });
+
+  /* ---------- slideshow ---------- */
+  let showOn = false, showTimer = null, showFront = 'showA', showTok = 0;
+  async function showNext() {
+    if (!showOn) return;
+    const my = ++showTok;
+    const what = $('showWhat').value;
+    const r = A.rng(A.newSeed());
+    let gen, seed = A.newSeed(), params = null, fx = null;
+    if (what === 'fav' && S.favs.length) { const f = r.pick(S.favs); gen = A.byId(f.gen); seed = f.seed; params = f.params; fx = f.fx; }
+    else {
+      const pool = A.generators.filter((g) => (GL_OK || !g.gl) && (what === 'all' || what === 'fav' || g.category === what));
+      gen = r.pick(pool); params = A.randomParams(gen, r);
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+    const back = showFront === 'showA' ? 'showB' : 'showA';
+    try {
+      const cv = await A.render({ gen, seed, params, fx: fx || Object.assign({ grain: 0.12, vignette: 0.2 }, gen.fx || {}), w, h, canvas: $(back), isCancelled: () => !showOn || my !== showTok });
+      if (!cv || !showOn || my !== showTok) return;
+      $(back).style.opacity = 1; $(showFront).style.opacity = 0; showFront = back;
+      $('showCap').textContent = gen.name;
+    } catch (e) { console.warn(e); }
+    clearTimeout(showTimer);
+    showTimer = setTimeout(showNext, (+$('showEvery').value) * 1000);
+  }
+  function startShow() {
+    if (liveOn) setLive(false);
+    showOn = true; $('show').hidden = false;
+    $('showA').style.opacity = 0; $('showB').style.opacity = 0; showFront = 'showA';
+    const el = $('show');
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+    showNext();
+  }
+  function stopShow() {
+    showOn = false; showTok++; clearTimeout(showTimer); $('show').hidden = true;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  $('btnShow').onclick = startShow;
+  $('showExit').onclick = stopShow;
+  $('show').addEventListener('click', (e) => { if (!e.target.closest('.show-ctl')) { clearTimeout(showTimer); showNext(); } });
+  $('showWhat').onchange = () => { clearTimeout(showTimer); showNext(); };
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && showOn) stopShow(); });
+  let showMove;
+  $('show').addEventListener('mousemove', () => { $('show').classList.add('ctl'); clearTimeout(showMove); showMove = setTimeout(() => $('show').classList.remove('ctl'), 2000); });
 
   /* ---------- describe your picture ---------- */
   const IDEAS = ['pink sunset over the ocean', 'snowy peaks above the clouds', 'neon city at night', 'oil painting of a galaxy', 'northern lights over a lake', 'cherry blossoms in the moonlight', 'golden desert dunes', 'black and gold marble', 'retro synthwave for my phone', 'total eclipse', 'pencil sketch of mountains', 'lavender fields'];
