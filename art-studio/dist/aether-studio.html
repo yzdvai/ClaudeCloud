@@ -5418,6 +5418,95 @@ void main(){
   });
 })();
 
+/* ============================ BOHO RETRO ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const BOHO = {
+    'Terracotta': ['#f3e6d3', '#c8693f', '#e3a66b', '#a64b2a', '#7a8b6a', '#e8c9a0'],
+    'Desert rose': ['#f6e8e1', '#c97c74', '#e7b1a0', '#8e4f4a', '#d9a35b', '#b9c4b0'],
+    'Sage': ['#eef0e6', '#8a9a74', '#c9b28a', '#5f6b4e', '#d98e5f', '#e6dcc6'],
+    'Seventies': ['#f4e4c1', '#e36b2c', '#f2a93b', '#8c3b2a', '#2f5a5a', '#e8c35c'],
+    'Dusk': ['#2a2238', '#e07a5f', '#f2cc8f', '#81b29a', '#3d405b', '#f4f1de'],
+    'Ocean': ['#eaf2f0', '#2f6f73', '#7fb3ae', '#e0a96d', '#1f3f4a', '#d8c3a5'],
+  };
+  A.register({
+    id: 'boho', name: 'Boho Retro', category: 'Art', blurb: 'Earthy arches, a 70s sun and groovy stripes',
+    fx: { grain: 0.25, vignette: 0.05 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(BOHO).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.select('motif', 'Motif', [{ value: 'auto', label: 'Surprise me' }, { value: 'arches', label: 'Rainbow arches' }, { value: 'sun', label: 'Sun & hills' }, { value: 'stripes', label: 'Groovy stripes' }, { value: 'grid', label: 'Arch grid' }], 'auto'),
+      P.range('bands', 'Bands', 3, 9, 5, 1),
+      P.range('size', 'Size', 0.5, 1.4, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const pal = BOHO[rng.or(p.look, rng.pick(Object.keys(BOHO)), p.look)].map(C.hex);
+      const bg = pal[0], inks = pal.slice(1);
+      const motif = rng.or(p.motif, rng.pick(['arches', 'sun', 'stripes', 'grid']), p.motif);
+      ctx.fillStyle = C.rgba(bg); ctx.fillRect(0, 0, w, h);
+      const order = rng.shuffle(inks);
+      const nb = p.bands;
+      function arch(cx, base, outerR, bandW, cols) {
+        for (let i = 0; i < cols.length; i++) {
+          const r = outerR - i * bandW;
+          if (r <= 0) break;
+          ctx.fillStyle = C.rgba(cols[i]);
+          ctx.beginPath(); ctx.moveTo(cx - r, base); ctx.arc(cx, base, r, Math.PI, 0); ctx.lineTo(cx + r, base); ctx.closePath(); ctx.fill();
+        }
+      }
+      if (motif === 'arches') {
+        const R = u * 0.42 * p.size, bw = R / (nb + 0.6);
+        const cols = Array.from({ length: nb }, (_, i) => order[i % order.length]).concat([bg]);
+        arch(w / 2, h * 0.78, R, bw, cols);
+        // a little sun above and dots for texture
+        ctx.fillStyle = C.rgba(order[(nb + 1) % order.length]);
+        ctx.beginPath(); ctx.arc(w / 2 + R * 0.7, h * 0.78 - R * 1.05, R * 0.14, 0, TAU); ctx.fill();
+        ctx.fillStyle = C.rgba(C.lerp(bg, order[0], 0.35));
+        ctx.fillRect(0, h * 0.78, w, h * 0.22);
+      } else if (motif === 'sun') {
+        const sr = u * 0.2 * p.size, sx = w * rng.range(0.35, 0.65), sy = h * 0.5;
+        // rays
+        ctx.strokeStyle = C.rgba(order[1]); ctx.lineWidth = u * 0.006; ctx.lineCap = 'round';
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * sr * 1.25, sy + Math.sin(a) * sr * 1.25); ctx.lineTo(sx + Math.cos(a) * sr * (i % 2 ? 1.5 : 1.7), sy + Math.sin(a) * sr * (i % 2 ? 1.5 : 1.7)); ctx.stroke(); }
+        ctx.fillStyle = C.rgba(order[0]); ctx.beginPath(); ctx.arc(sx, sy, sr, 0, TAU); ctx.fill();
+        // layered rounded hills
+        for (let L = 0; L < Math.min(nb, 6); L++) {
+          const k = L / Math.max(1, Math.min(nb, 6) - 1);
+          const base = h * (0.62 + 0.3 * k);
+          ctx.fillStyle = C.rgba(order[(L + 2) % order.length]);
+          ctx.beginPath(); ctx.moveTo(0, h);
+          for (let i = 0; i <= 80; i++) { const x = (i / 80) * w; ctx.lineTo(x, base - u * 0.08 * (0.6 + 0.6 * Math.sin((x / u) * (2.2 + L * 0.5) + L * 1.9 + rng.random() * 0.02))); }
+          ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        }
+      } else if (motif === 'stripes') {
+        // flowing parallel bands following a wavy curve
+        const bw = u * 0.06 * p.size;
+        const total = Math.ceil((h + u) / bw) + 4;
+        for (let i = -2; i <= total; i++) { // top band first; each later band covers everything below its edge
+          ctx.fillStyle = C.rgba(order[((i % order.length) + order.length) % order.length]);
+          ctx.beginPath(); ctx.moveTo(-10, h + 10);
+          for (let x = -10; x <= w + 10; x += w / 100) {
+            const y = -u * 0.3 + i * bw + Math.sin((x / u) * 2.4) * u * 0.18 + noise.n2(x / u * 0.6, 3.3) * u * 0.1;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w + 10, h + 10); ctx.closePath(); ctx.fill();
+        }
+      } else { // grid of small rainbow arches
+        const cell = u * 0.22 * p.size;
+        const cols = Math.ceil(w / cell) + 1, rows = Math.ceil(h / cell) + 1;
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+          const cx = i * cell + cell / 2, base = j * cell + cell * 0.8;
+          const sh = rng.shuffle(inks).slice(0, Math.min(nb, 4)).concat([bg]);
+          arch(cx, base, cell * 0.42, (cell * 0.42) / (Math.min(nb, 4) + 0.5), sh);
+        }
+      }
+      A.draw.paper(ctx, t, 0.9);
+    },
+  });
+})();
+
 </script>
 <script>
 /* Aether — artistic effects that can be applied to any style */
@@ -5782,6 +5871,7 @@ void main(){
     patterns: 'pattern patterns terrazzo truchet tiles tile herringbone polka seamless memphis scales repeat',
     beach: 'beach palm palms tropical island coast shore surf paradise maldives hawaii',
     starchart: 'star-chart starchart constellation constellations celestial astrology zodiac star-map map-of-the-stars astronomy vintage-map',
+    boho: 'boho bohemian retro 70s seventies rainbow arches arch groovy earthy minimalist terracotta',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
