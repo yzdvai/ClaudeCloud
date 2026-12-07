@@ -27,7 +27,7 @@ Every picture has a variation code. The same style, code and settings give the s
 
 | Space | Nature | Art | Abstract |
 |---|---|---|---|
-| Nebula | Alpine Peaks (3D, with lakes or a sea of clouds) | Flow Field | Aura Gradient |
+| Nebula | Alpine Peaks (3D) | Flow Field | Aura Gradient |
 | Spiral Galaxy | Desert Dunes (3D) | Watercolor | Liquid Marble |
 | Planet Vista | Mountain Layers | Ink Mountains | Topography |
 | Black Hole | Northern Lights | Paper Cut | Synthwave |
@@ -35,12 +35,12 @@ Every picture has a variation code. The same style, code and settings give the s
 | Moon & Eclipse | Misty Forest | Stained Glass | Fractal Bloom |
 | Hyperspace | Rolling Hills | Mandala | Circle Packing |
 | Alien World | Underwater | Bauhaus | Bokeh Lights |
-| | Lightning Storm | Cherry Blossom | Rainy Window |
-| | Winter Cabin | City Lights | Geode |
-| | Volcano | Patterns | Glossy Shapes (3D) |
-| | Tropical Beach | Star Chart | |
-| Comet | Dreamy Clouds | Boho Retro | Neon Trails |
-| | Coral Reef | Zen Garden | Ridgelines |
+| Comet | Lightning Storm | Cherry Blossom | Rainy Window |
+|   | Winter Cabin | City Lights | Geode |
+|   | Volcano | Patterns | Glossy Shapes (3D) |
+|   | Tropical Beach | Star Chart | Neon Trails |
+|   | Dreamy Clouds | Boho Retro | Ridgelines |
+|   | Coral Reef | Zen Garden |   |
 
 ## Gallery
 
