@@ -723,10 +723,14 @@ void main(){
         const ground = h * (0.55 + 0.45 * k) + u * 0.02;
         const cnt = Math.round((8 + 40 * (1 - k)) * t.aspect * p.density);
         const trees = [];
-        for (let i = 0; i < cnt; i++) trees.push([rng.range(-0.05, 1.05) * w, u * (0.18 + 0.5 * k * k) * rng.range(0.6, 1.35)]);
+        for (let i = 0; i < cnt; i++) trees.push([rng.range(-0.05, 1.05) * w, u * (0.18 + 0.42 * k * k) * rng.range(0.6, 1.3)]);
         trees.sort((a, b) => a[1] - b[1]);
         for (const [x, ht] of trees) A.draw.pine(ctx, x, ground, ht, C.rgba(col));
-        ctx.fillStyle = C.rgba(col); ctx.fillRect(0, ground - 1, w, h - ground + 1);
+        // a gently rolling forest floor hides the trunk bases
+        ctx.fillStyle = C.rgba(col);
+        ctx.beginPath(); ctx.moveTo(0, h);
+        for (let i = 0; i <= 60; i++) { const x = (i / 60) * w; ctx.lineTo(x, ground - u * (0.02 + 0.012 * Math.sin(i * 0.7 + L * 2.1))); }
+        ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
         // fog veil after each layer
         if (L < n - 1) {
           const fogC = C.lerp(s1, light, 0.25);
