@@ -4331,8 +4331,10 @@ void main(){
     ],
     async render(ctx, t, p) {
       const { rng } = t;
-      const scene = rng.or(p.scene, rng.weighted([['city', 3], ['bokeh', 2], ['layers', 1], ['forest', 1], ['ocean', 1]]), p.scene);
-      const sharp = await A.render({ gen: A.byId(scene), seed: t.seed + '-behind', params: {}, fx: {}, w: t.w, h: t.h, isCancelled: t.job.cancelled });
+      const scene = rng.or(p.scene, rng.weighted([['city', 5], ['bokeh', 4], ['layers', 0.6], ['forest', 0.4], ['ocean', 0.6]]), p.scene);
+      // lights behind wet glass bloom: render the scene with extra glow so it survives the blur
+      const behindFx = scene === 'city' || scene === 'bokeh' ? { glow: 0.9, bright: 0.25, sat: 0.2 } : { glow: 0.3 };
+      const sharp = await A.render({ gen: A.byId(scene), seed: t.seed + '-behind', params: {}, fx: behindFx, w: t.w, h: t.h, isCancelled: t.job.cancelled });
       if (!sharp) return;
       const blur = blurCopy(sharp, p.blur * (t.u / 900) + 4);
       const fogCol = scene === 'city' || scene === 'bokeh' ? [0.16, 0.18, 0.24] : [0.75, 0.78, 0.82];
