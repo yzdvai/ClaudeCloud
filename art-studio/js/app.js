@@ -515,6 +515,41 @@
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     await saveBlob(blob, `aether-${S.gen.id}-${S.seed}-${w}x${h}.${ext}`);
   }
+  /* ---------- matching set: same artwork for desktop, phone and tablet ---------- */
+  async function downloadSet() {
+    const q = QUALITIES.find((q) => q.id === S.quality);
+    const long = Math.min(q.long, IOS ? 3840 : 7680);
+    const sizes = [['desktop', 16, 9], ['phone', 9, 19.5], ['tablet', 4, 3]].map(([n, a, b]) => {
+      let w = a >= b ? long : Math.round((long * a) / b), h = a >= b ? Math.round((long * b) / a) : long;
+      const LIMIT = IOS ? 16.7e6 : 140e6;
+      if (w * h > LIMIT) { const k = Math.sqrt(LIMIT / (w * h)) * 0.98; w = Math.floor(w * k); h = Math.floor(h * k); }
+      return [n, w, h];
+    });
+    const dlg = $('dlgExport');
+    exportCancel = false;
+    $('expTitle').textContent = 'Painting a matching set…';
+    $('expBar').style.width = '2%';
+    dlg.showModal();
+    const files = [];
+    const type = S.filetype === 'jpg' ? 'image/jpeg' : 'image/png', ext = S.filetype === 'jpg' ? 'jpg' : 'png';
+    try {
+      for (let i = 0; i < sizes.length; i++) {
+        const [n, w, h] = sizes[i];
+        $('expMsg').textContent = `${n[0].toUpperCase() + n.slice(1)}: ${w.toLocaleString()} × ${h.toLocaleString()} (${i + 1} of ${sizes.length})`;
+        const fx = Object.assign({}, S.fx); if (fx.effect === undefined) fx.effect = 'none';
+        const cv = await A.render({ gen: S.gen, seed: S.seed, params: S.params, fx, w, h, isCancelled: () => exportCancel, onProgress: (f) => { $('expBar').style.width = Math.round(((i + f * 0.9) / sizes.length) * 100) + '%'; } });
+        if (!cv || exportCancel) { dlg.close(); return; }
+        const blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode the picture'))), type, 0.95));
+        files.push({ name: `aether-${S.gen.id}-${S.seed}-${n}-${w}x${h}.${ext}`, data: new Uint8Array(await blob.arrayBuffer()) });
+        cv.width = cv.height = 1;
+      }
+      dlg.close();
+      const zip = A.makeZip(files);
+      await saveBlob(zip, `aether-${S.gen.id}-${S.seed}-set.zip`);
+    } catch (e) { console.error(e); dlg.close(); toast('Could not make the set: ' + e.message, 6000); }
+  }
+  $('btnSet').onclick = () => { if (liveOn) setLive(false); downloadSet(); };
+
   let capNote = '';
   async function download() {
     if (S.filetype === 'video') { if (liveOn) setLive(false); return recordVideo(); }
@@ -624,7 +659,7 @@
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
-    else if (k === 'i') openIdeas();
+    else if (k === 'i') { openIdeas(); drawPotd(); }
     else if (k === 'v') fullView();
     else if (k === '?' || k === 'h') $('dlgHelp').showModal();
     else if (e.key === 'ArrowLeft' && !e.target.matches('input')) goHistory(-1);
@@ -666,7 +701,25 @@
       selectGen(id, { seed: sd, params: prm });
     };
   }
-  $('btnIdeas').onclick = openIdeas;
+  function pictureOfTheDay() {
+    const d = new Date();
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const r = A.rng('potd-' + key);
+    const pool = A.generators.filter((g) => GL_OK || !g.gl);
+    const g = r.pick(pool);
+    return { gen: g, seed: 'day' + key.replace(/-/g, ''), params: {} };
+  }
+  async function drawPotd() {
+    const pd = pictureOfTheDay();
+    $('potdName').textContent = pd.gen.name + ' · ' + new Date().toLocaleDateString([], { month: 'long', day: 'numeric' });
+    $('potdImg').innerHTML = '';
+    try {
+      const cv = await A.render({ gen: pd.gen, seed: pd.seed, params: pd.params, fx: Object.assign({ grain: 0.12, vignette: 0.2 }, pd.gen.fx || {}), w: 480, h: 270 });
+      if (cv) $('potdImg').appendChild(cv);
+    } catch (e) { console.warn(e); }
+    $('potd').onclick = () => { $('dlgIdeas').close(); S.gen = null; S.fx.effect = 'none'; selectGen(pd.gen.id, { seed: pd.seed, params: pd.params }); };
+  }
+  $('btnIdeas').onclick = () => { openIdeas(); drawPotd(); };
   $('dlgIdeas').addEventListener('close', () => { ideaToken++; });
 
   /* ---------- describe your picture ---------- */

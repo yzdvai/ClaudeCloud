@@ -129,6 +129,9 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 .dlg-h h3{margin:0;font-size:18px;font-weight:600}
 .dlg-b{padding:18px;overflow:auto}
 dialog.opts{width:min(1100px,96vw)}
+.potd{display:flex;gap:14px;align-items:center;width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:10px;text-align:left;margin-bottom:6px}
+.potd:hover{outline:2px solid var(--accent)}.potd-img{flex:none;width:min(320px,45%);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--panel)}.potd-img canvas{width:100%;height:100%;display:block}
+.potd-t{display:flex;flex-direction:column;gap:4px}.potd-t b{font-size:17px}
 .optgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .optgrid button{border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--panel2);aspect-ratio:var(--ar,16/9);outline:2px solid transparent;outline-offset:2px;transition:transform .15s}
 .optgrid button:hover{transform:translateY(-2px);outline-color:var(--accent)}
@@ -233,6 +236,7 @@ dialog.opts{width:min(1100px,96vw)}
       <div class="ctl"><div class="lb">File</div><div class="chips" id="filetypes"></div></div>
     </div>
     <div class="dims" id="dims"></div>
+    <button class="linkbtn" id="btnSet" title="The same artwork composed for desktop, phone and tablet, in one .zip">Download a matching set (desktop, phone, tablet)</button>
 
     <h2>Finish</h2>
     <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
@@ -283,7 +287,8 @@ dialog.opts{width:min(1100px,96vw)}
   <div class="export-p"><i id="expBar"></i></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
-<dialog id="dlgIdeas" class="opts"><div class="dlg-h"><h3>Inspiration</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted" style="margin-top:0">Hand-picked looks. Tap one to open it, then make it yours.</p><div class="optgrid" id="ideaGrid"></div></div></dialog>
+<dialog id="dlgIdeas" class="opts"><div class="dlg-h"><h3>Inspiration</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><button class="potd" id="potd"><span class="potd-img" id="potdImg"></span><span class="potd-t"><b>Picture of the day</b><span id="potdName"></span><span class="muted">A new one every day, the same for everyone.</span></span></button>
+  <p class="muted">Hand-picked looks. Tap one to open it, then make it yours.</p><div class="optgrid" id="ideaGrid"></div></div></dialog>
 <dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
 <dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"><video id="viewVid" controls loop playsinline muted hidden style="max-width:100%;display:block;margin:auto;border-radius:6px"></video></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -298,6 +303,7 @@ dialog.opts{width:min(1100px,96vw)}
 <script src="js/gen-more.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/describe.js"></script>
+<script src="js/zip.js"></script>
 <script src="js/app.js"></script>
 <!--/SCRIPTS-->
 </body>

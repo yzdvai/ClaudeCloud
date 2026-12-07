@@ -129,6 +129,9 @@ dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 .dlg-h h3{margin:0;font-size:18px;font-weight:600}
 .dlg-b{padding:18px;overflow:auto}
 dialog.opts{width:min(1100px,96vw)}
+.potd{display:flex;gap:14px;align-items:center;width:100%;border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:10px;text-align:left;margin-bottom:6px}
+.potd:hover{outline:2px solid var(--accent)}.potd-img{flex:none;width:min(320px,45%);aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--panel)}.potd-img canvas{width:100%;height:100%;display:block}
+.potd-t{display:flex;flex-direction:column;gap:4px}.potd-t b{font-size:17px}
 .optgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
 .optgrid button{border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--panel2);aspect-ratio:var(--ar,16/9);outline:2px solid transparent;outline-offset:2px;transition:transform .15s}
 .optgrid button:hover{transform:translateY(-2px);outline-color:var(--accent)}
@@ -233,6 +236,7 @@ dialog.opts{width:min(1100px,96vw)}
       <div class="ctl"><div class="lb">File</div><div class="chips" id="filetypes"></div></div>
     </div>
     <div class="dims" id="dims"></div>
+    <button class="linkbtn" id="btnSet" title="The same artwork composed for desktop, phone and tablet, in one .zip">Download a matching set (desktop, phone, tablet)</button>
 
     <h2>Finish</h2>
     <div class="ctl"><div class="lb">Artistic effect</div><div class="chips" id="effects"></div></div>
@@ -283,7 +287,8 @@ dialog.opts{width:min(1100px,96vw)}
   <div class="export-p"><i id="expBar"></i></div>
   <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="expCancel">Cancel</button></div>
 </div></dialog>
-<dialog id="dlgIdeas" class="opts"><div class="dlg-h"><h3>Inspiration</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted" style="margin-top:0">Hand-picked looks. Tap one to open it, then make it yours.</p><div class="optgrid" id="ideaGrid"></div></div></dialog>
+<dialog id="dlgIdeas" class="opts"><div class="dlg-h"><h3>Inspiration</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><button class="potd" id="potd"><span class="potd-img" id="potdImg"></span><span class="potd-t"><b>Picture of the day</b><span id="potdName"></span><span class="muted">A new one every day, the same for everyone.</span></span></button>
+  <p class="muted">Hand-picked looks. Tap one to open it, then make it yours.</p><div class="optgrid" id="ideaGrid"></div></div></dialog>
 <dialog id="dlgOptions" class="opts"><div class="dlg-h"><h3>Pick a variation</h3><div style="display:flex;gap:6px"><button class="ghost" id="optMore">Show 8 more</button><button class="ghost" data-close>Close</button></div></div><div class="dlg-b"><div class="optgrid" id="optGrid"></div></div></dialog>
 <dialog id="dlgView" class="viewer"><div class="dlg-h"><h3>Your picture</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><p class="muted">Press and hold (or right-click) the picture to save it.</p><img id="viewImg" alt="Generated artwork"><video id="viewVid" controls loop playsinline muted hidden style="max-width:100%;display:block;margin:auto;border-radius:6px"></video></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -5621,6 +5626,47 @@ void main(){
 
 </script>
 <script>
+/* Aether — a tiny ZIP writer (stored, no compression: PNG and JPG are already compressed) */
+(function () {
+  'use strict';
+  const A = window.Aether;
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }
+  function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = table[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  /** files: [{ name, data: Uint8Array }] -> Blob */
+  A.makeZip = function (files) {
+    const enc = new TextEncoder();
+    const parts = [], central = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+    const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const crc = crc32(f.data), size = f.data.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, dosTime, true); lh.setUint16(12, dosDate, true); lh.setUint32(14, crc, true);
+      lh.setUint32(18, size, true); lh.setUint32(22, size, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, f.data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true);
+      ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + size;
+    }
+    const cdSize = central.reduce((s, p) => s + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  };
+})();
+
+</script>
+<script>
 /* Aether — user interface */
 (function () {
   'use strict';
@@ -6138,6 +6184,41 @@ void main(){
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     await saveBlob(blob, `aether-${S.gen.id}-${S.seed}-${w}x${h}.${ext}`);
   }
+  /* ---------- matching set: same artwork for desktop, phone and tablet ---------- */
+  async function downloadSet() {
+    const q = QUALITIES.find((q) => q.id === S.quality);
+    const long = Math.min(q.long, IOS ? 3840 : 7680);
+    const sizes = [['desktop', 16, 9], ['phone', 9, 19.5], ['tablet', 4, 3]].map(([n, a, b]) => {
+      let w = a >= b ? long : Math.round((long * a) / b), h = a >= b ? Math.round((long * b) / a) : long;
+      const LIMIT = IOS ? 16.7e6 : 140e6;
+      if (w * h > LIMIT) { const k = Math.sqrt(LIMIT / (w * h)) * 0.98; w = Math.floor(w * k); h = Math.floor(h * k); }
+      return [n, w, h];
+    });
+    const dlg = $('dlgExport');
+    exportCancel = false;
+    $('expTitle').textContent = 'Painting a matching set…';
+    $('expBar').style.width = '2%';
+    dlg.showModal();
+    const files = [];
+    const type = S.filetype === 'jpg' ? 'image/jpeg' : 'image/png', ext = S.filetype === 'jpg' ? 'jpg' : 'png';
+    try {
+      for (let i = 0; i < sizes.length; i++) {
+        const [n, w, h] = sizes[i];
+        $('expMsg').textContent = `${n[0].toUpperCase() + n.slice(1)}: ${w.toLocaleString()} × ${h.toLocaleString()} (${i + 1} of ${sizes.length})`;
+        const fx = Object.assign({}, S.fx); if (fx.effect === undefined) fx.effect = 'none';
+        const cv = await A.render({ gen: S.gen, seed: S.seed, params: S.params, fx, w, h, isCancelled: () => exportCancel, onProgress: (f) => { $('expBar').style.width = Math.round(((i + f * 0.9) / sizes.length) * 100) + '%'; } });
+        if (!cv || exportCancel) { dlg.close(); return; }
+        const blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('Could not encode the picture'))), type, 0.95));
+        files.push({ name: `aether-${S.gen.id}-${S.seed}-${n}-${w}x${h}.${ext}`, data: new Uint8Array(await blob.arrayBuffer()) });
+        cv.width = cv.height = 1;
+      }
+      dlg.close();
+      const zip = A.makeZip(files);
+      await saveBlob(zip, `aether-${S.gen.id}-${S.seed}-set.zip`);
+    } catch (e) { console.error(e); dlg.close(); toast('Could not make the set: ' + e.message, 6000); }
+  }
+  $('btnSet').onclick = () => { if (liveOn) setLive(false); downloadSet(); };
+
   let capNote = '';
   async function download() {
     if (S.filetype === 'video') { if (liveOn) setLive(false); return recordVideo(); }
@@ -6247,7 +6328,7 @@ void main(){
     else if (k === 'd') download();
     else if (k === 'f') toggleFav();
     else if (k === 'g') openGallery();
-    else if (k === 'i') openIdeas();
+    else if (k === 'i') { openIdeas(); drawPotd(); }
     else if (k === 'v') fullView();
     else if (k === '?' || k === 'h') $('dlgHelp').showModal();
     else if (e.key === 'ArrowLeft' && !e.target.matches('input')) goHistory(-1);
@@ -6289,7 +6370,25 @@ void main(){
       selectGen(id, { seed: sd, params: prm });
     };
   }
-  $('btnIdeas').onclick = openIdeas;
+  function pictureOfTheDay() {
+    const d = new Date();
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const r = A.rng('potd-' + key);
+    const pool = A.generators.filter((g) => GL_OK || !g.gl);
+    const g = r.pick(pool);
+    return { gen: g, seed: 'day' + key.replace(/-/g, ''), params: {} };
+  }
+  async function drawPotd() {
+    const pd = pictureOfTheDay();
+    $('potdName').textContent = pd.gen.name + ' · ' + new Date().toLocaleDateString([], { month: 'long', day: 'numeric' });
+    $('potdImg').innerHTML = '';
+    try {
+      const cv = await A.render({ gen: pd.gen, seed: pd.seed, params: pd.params, fx: Object.assign({ grain: 0.12, vignette: 0.2 }, pd.gen.fx || {}), w: 480, h: 270 });
+      if (cv) $('potdImg').appendChild(cv);
+    } catch (e) { console.warn(e); }
+    $('potd').onclick = () => { $('dlgIdeas').close(); S.gen = null; S.fx.effect = 'none'; selectGen(pd.gen.id, { seed: pd.seed, params: pd.params }); };
+  }
+  $('btnIdeas').onclick = () => { openIdeas(); drawPotd(); };
   $('dlgIdeas').addEventListener('close', () => { ideaToken++; });
 
   /* ---------- describe your picture ---------- */
