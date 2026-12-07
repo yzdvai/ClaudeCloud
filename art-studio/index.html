@@ -277,7 +277,12 @@ dialog.opts{width:min(1100px,96vw)}
   </aside>
 </div>
 
-<dialog id="dlgGallery"><div class="dlg-h"><h3>Favorites</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><div class="gal" id="gal"></div><p class="muted" id="galEmpty">Tap the heart under any picture to keep it here. Favorites live in this browser only.</p></div></dialog>
+<dialog id="dlgGallery"><div class="dlg-h"><h3>Favorites</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b"><div class="gal" id="gal"></div><p class="muted" id="galEmpty">Tap the heart under any picture to keep it here. Favorites live in this browser only.</p>
+  <details class="colors" style="margin-top:14px"><summary>Move favorites to another device</summary>
+    <p class="muted">Copy this code, then paste it into Aether on your other device. It holds only the styles and settings, not the images, so it stays short.</p>
+    <textarea id="favCode" rows="3" spellcheck="false" aria-label="Favorites code"></textarea>
+    <div style="display:flex;gap:8px;margin:8px 0 10px"><button class="btn" id="favCopy">Copy code</button><button class="btn" id="favImport">Import pasted code</button></div>
+  </details></div></dialog>
 <dialog id="dlgHelp"><div class="dlg-h"><h3>How it works</h3><button class="ghost" data-close>Close</button></div><div class="dlg-b">
   <p>Describe what you want, pick a style on the left, or open <b>Inspiration</b> for hand-picked looks and the <b>picture of the day</b>. Press <b>New variation</b> until you love what you see, fine-tune it with the sliders, then <b>Download</b>. Every picture is painted from scratch in your browser — nothing is uploaded.</p>
   <p>Want the same artwork on every screen? <b>Download a matching set</b> (under Size) gives you desktop, phone and tablet versions in one .zip.</p>

@@ -364,8 +364,33 @@
     if (!store.set('favs', S.favs)) toast('Could not save: browser storage is full or blocked');
     syncFavButton();
   }
+  function favCodeOf(favs) {
+    const slim = favs.map((f) => [f.gen, f.seed, f.params, f.fx ? { effect: f.fx.effect, effectAmt: f.fx.effectAmt, grain: f.fx.grain, vignette: f.fx.vignette, glow: f.fx.glow, text: f.fx.text } : null]);
+    return 'AETHER1:' + btoa(unescape(encodeURIComponent(JSON.stringify(slim))));
+  }
+  async function importFavs(code) {
+    try {
+      const m = /AETHER1:([A-Za-z0-9+/=]+)/.exec(code.trim());
+      if (!m) throw new Error('no code');
+      const list = JSON.parse(decodeURIComponent(escape(atob(m[1]))));
+      let added = 0;
+      for (const [gen, seed, params, fx] of list) {
+        const g = A.byId(gen); if (!g) continue;
+        const e = { gen, seed: String(seed).replace(/[^a-zA-Z0-9]/g, '').slice(0, 24), params: A.resolveParams(g, params || {}), fx: Object.assign({ grain: 0.15, vignette: 0.2 }, fx || {}) };
+        if (S.favs.some((f) => favKey(f) === favKey(e))) continue;
+        const cv = await A.render({ gen: g, seed: e.seed, params: e.params, fx: e.fx, w: 240, h: 150 });
+        e.thumb = cv.toDataURL('image/jpeg', 0.8);
+        S.favs.push(e); added++;
+      }
+      store.set('favs', S.favs); syncFavButton(); openGallery();
+      toast(added ? `Imported ${added} favorite${added > 1 ? 's' : ''}` : 'Nothing new to import');
+    } catch (err) { toast('That code could not be read. Copy the whole code, starting with AETHER1:'); }
+  }
+  $('favCopy').onclick = async () => { const c = $('favCode').value; try { await navigator.clipboard.writeText(c); toast('Code copied'); } catch (e) { $('favCode').select(); toast('Select the code and copy it'); } };
+  $('favImport').onclick = () => importFavs($('favCode').value);
   function openGallery() {
     const gal = $('gal');
+    $('favCode').value = S.favs.length ? favCodeOf(S.favs) : '';
     $('galEmpty').style.display = S.favs.length ? 'none' : '';
     gal.innerHTML = S.favs.map((f, i) => `<figure><img src="${f.thumb}" data-i="${i}" alt="${A.byId(f.gen) ? A.byId(f.gen).name : ''}"><figcaption><span>${A.byId(f.gen) ? A.byId(f.gen).name : f.gen}</span><button data-del="${i}" aria-label="Remove">Remove</button></figcaption></figure>`).join('');
     $('dlgGallery').showModal();
