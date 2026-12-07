@@ -55,6 +55,7 @@ details.colors{margin:0 0 14px;border:1px solid var(--line);border-radius:10px;p
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--panel2);padding:4px;border-radius:11px}
 .tabs button{border:0;background:transparent;border-radius:8px;min-height:36px;font-size:14px;color:var(--muted)}
 .tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.filter{width:100%;margin-top:10px;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);padding:0 12px;font-size:15px}
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 .card{border:0;padding:0;background:transparent;text-align:left;border-radius:10px;position:relative}
 .card .th{display:block;aspect-ratio:16/10;border-radius:10px;background:var(--panel2) center/cover;overflow:hidden;outline:2px solid transparent;outline-offset:2px;transition:outline-color .15s,transform .15s}
@@ -193,6 +194,7 @@ dialog.opts{width:min(1100px,96vw)}
     </form>
     <h2>Or choose a style</h2>
     <div class="tabs" role="tablist" id="tabs"></div>
+    <input id="filter" class="filter" type="search" placeholder="Filter styles…" aria-label="Filter styles" autocomplete="off">
     <div class="cards" id="cards"></div>
   </aside>
 

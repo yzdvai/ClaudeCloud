@@ -62,14 +62,15 @@
 
   /* ---------- left: tabs and style cards ---------- */
   function buildTabs() {
-    $('tabs').innerHTML = CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === S.cat}" data-cat="${c}">${c}</button>`).join('');
-    $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.cat = b.dataset.cat; buildTabs(); buildCards(); };
+    $('tabs').innerHTML = CATEGORIES.map((c) => `<button role="tab" aria-selected="${c === S.cat}" data-cat="${c}" title="${A.generators.filter((g) => g.category === c).length} styles">${c}</button>`).join('');
+    $('tabs').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; S.cat = b.dataset.cat; $('filter').value = ''; buildTabs(); buildCards(); };
   }
   const THUMB_KEY = 'thumbs.' + (A.VERSION || '1');
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('aether.thumbs.') && k !== 'aether.' + THUMB_KEY) localStorage.removeItem(k); } catch (e) { /* storage blocked */ }
   const thumbCache = store.get(THUMB_KEY, {});
   function buildCards() {
-    const gens = A.generators.filter((g) => g.category === S.cat);
+    const q = ($('filter').value || '').trim().toLowerCase();
+    const gens = q ? A.generators.filter((g) => (g.name + ' ' + (g.blurb || '') + ' ' + g.category).toLowerCase().includes(q)) : A.generators.filter((g) => g.category === S.cat);
     $('cards').innerHTML = gens.map((g) => {
       const th = thumbCache[g.id];
       const off = g.gl && !GL_OK;
@@ -720,6 +721,7 @@
     $('potd').onclick = () => { $('dlgIdeas').close(); S.gen = null; S.fx.effect = 'none'; selectGen(pd.gen.id, { seed: pd.seed, params: pd.params }); };
   }
   $('btnIdeas').onclick = () => { openIdeas(); drawPotd(); };
+  $('filter').oninput = () => buildCards();
   $('dlgIdeas').addEventListener('close', () => { ideaToken++; });
 
   /* ---------- describe your picture ---------- */
