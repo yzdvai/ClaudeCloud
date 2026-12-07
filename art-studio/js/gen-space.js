@@ -129,11 +129,12 @@ uniform vec2 uCenter;
 uniform vec3 uArmCol, uCoreCol, uKnotCol, uDustCol;
 vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arms, float pitch, float bulgeAmt, float dustAmt, float knotsAmt, out float dens){
   vec2 d = (uv - center) / size;
-  float rr0 = length(d);
-  rot += uTime * 0.12 / (0.25 + rr0);
   float c = cos(rot), s = sin(rot);
-  d = mat2(c, s, -s, c) * d;
-  d.y /= max(cos(tilt), 0.12);
+  d = mat2(c, s, -s, c) * d;           // the disk's orientation on screen
+  d.y /= max(cos(tilt), 0.12);         // seen at an angle
+  float rr0 = length(d);
+  float spin = uTime * 0.12 / (0.25 + rr0); // live mode: inner parts turn faster
+  d = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * d;
   float r = length(d);
   float th = atan(d.y, d.x);
   float warp = 0.6 * fbm(d * 3. + uSeed.xy * 10., 4);
@@ -141,7 +142,7 @@ vec3 galaxyAt(vec2 uv, vec2 center, float size, float rot, float tilt, float arm
   float ph = arms * th - log(r + 0.02) * k + warp * 3.;
   float arm = pow(0.5 + 0.5 * cos(ph), 2.5);
   float armSharp = pow(0.5 + 0.5 * cos(ph), 7.);
-  float disk = exp(-r / 0.32) * smoothstep(1.15, 0.6, r);
+  float disk = exp(-r / 0.3) * smoothstep(0.95, 0.45, r);
   float bulge = exp(-pow(r / (0.07 + 0.05 * bulgeAmt), 0.9)) ;
   float clump = fbm(d * 9. + uSeed.zw * 20., 5);
   float knots = smoothstep(0.18, 0.42, clump) * armSharp * smoothstep(0.08, 0.25, r) * knotsAmt;
@@ -198,8 +199,8 @@ void main(){
     params: [
       P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(GALAXY_LOOKS).map((k) => ({ value: k, label: k }))), 'auto'),
       P.range('arms', 'Arms', 2, 5, 2, 1),
-      P.range('tilt', 'Tilt', 0, 1.3, 0.75),
-      P.range('size', 'Size', 0.3, 1.4, 0.85),
+      P.range('tilt', 'Tilt', 0, 1.35, 1.0),
+      P.range('size', 'Size', 0.3, 1.4, 0.72),
       P.range('wind', 'Winding', 0.15, 0.6, 0.32),
       P.range('dust', 'Dust', 0, 1, 0.6),
       P.range('stars', 'Stars', 0, 2, 1),
@@ -210,7 +211,7 @@ void main(){
       await t.shade(GALAXY_FS, {
         uArms: p.arms, uPitch: p.wind, uTilt: p.tilt, uRot: rng.range(0, 6.28), uSize: p.size, uDustAmt: p.dust,
         uStars: p.stars, uBulge: rng.range(0.2, 1), uKnots: rng.range(0.5, 1.2),
-        uCenter: [rng.range(-0.15, 0.15) * t.aspect, rng.range(-0.08, 0.08)],
+        uCenter: [rng.range(-0.1, 0.1) * t.aspect, rng.range(-0.05, 0.05)],
         uArmCol: f(lk.arm), uCoreCol: f(lk.core), uKnotCol: f(lk.knot), uDustCol: f(lk.dust),
       });
       scatterBrightStars(ctx, t, Math.round(rng.int(2, 6) * p.stars), 0.9);
