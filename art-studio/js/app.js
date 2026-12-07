@@ -30,7 +30,7 @@
   const S = {
     cat: 'Space', gen: null, seed: A.newSeed(), params: {}, fx: { grain: 0.15, vignette: 0.2, effect: 'none', effectAmt: 0.5 },
     format: store.get('format', window.innerWidth < 700 && window.innerHeight > window.innerWidth ? 'phone' : (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) >= 700 && Math.max(screen.width, screen.height) <= 1400 ? 'tablet' : 'desktop')), quality: store.get('quality', '4k'), filetype: store.get('filetype', 'png'),
-    history: [], hIndex: -1, favs: store.get('favs', []),
+    history: store.get('history', []).filter((h) => h && h.gen && h.thumb), hIndex: -1, favs: store.get('favs', []),
   };
   const timings = store.get('timings', {});
   const GL_OK = A.hasWebGL2();
@@ -330,6 +330,12 @@
       S.hIndex = S.history.length - 1;
     }
     renderHistory();
+    saveHistory();
+  }
+  let histSaveT;
+  function saveHistory() {
+    clearTimeout(histSaveT);
+    histSaveT = setTimeout(() => { store.set('history', S.history.slice(-24)); }, 800);
   }
   function updateHistoryThumb(cv) {
     const cur = S.history[S.hIndex];
@@ -852,6 +858,8 @@
   $('ideas').onclick = (e) => { const b = e.target.closest('[data-idea]'); if (!b) return; $('ask').value = b.dataset.idea; runDescribe(b.dataset.idea); renderIdeas(); };
 
   /* ---------- start ---------- */
+  S.history = S.history.filter((h) => A.byId(h.gen));
+  S.hIndex = S.history.length - 1;
   function init() {
     if (!GL_OK) toast('3D graphics (WebGL2) are off in this browser, so some styles are unavailable. The art styles all work.', 8000);
     bindSizeControls(); buildSizeControls();
