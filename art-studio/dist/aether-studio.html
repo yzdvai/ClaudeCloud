@@ -976,7 +976,7 @@ void main(){
     id: 'nebula', name: 'Nebula', category: 'Space', blurb: 'Glowing clouds of cosmic gas and dust',
     params: [
       P.select('colors', 'Colors', nebOpts, 'auto'),
-      P.range('density', 'Gas', 0, 1, 0.6),
+      P.range('density', 'Gas', 0.3, 1, 0.65),
       P.range('glow', 'Glow', 0.3, 2, 1.1),
       P.range('dust', 'Dust lanes', 0, 1, 0.55),
       P.range('stars', 'Stars', 0, 2, 1),
@@ -1754,8 +1754,8 @@ void main(){
     }
   } else {
     // moonlight halo and thin clouds
-    col += uTint * 0.25 * exp(-(r - 1.) * 2.5) * step(1., r) * uHalo;
-    col += uTint * 0.08 * exp(-(r - 1.) * 0.5) * step(1., r) * uHalo;
+    col += uTint * 0.25 * exp(-max(r - 1., 0.) * 2.5) * uHalo;
+    col += uTint * 0.08 * exp(-max(r - 1., 0.) * 0.5) * uHalo;
     if (r < 1.) {
       float ri = min(r, 0.985);
       vec3 n = vec3(normalize(d) * ri, sqrt(max(0., 1. - ri * ri)));
