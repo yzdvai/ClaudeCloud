@@ -60,6 +60,8 @@ All of these came straight out of the app (shown here at 1280×720; downloads go
 | ![Mandala](gallery/mandala-r8.jpg) | ![Oil paint effect](gallery/alpine-p2-oil.jpg) | ![Kaleidoscope effect](gallery/nebula-r8-kaleido.jpg) |
 | ![Volcano at night](gallery/volcano-v4.jpg) | ![Tropical beach at sunset](gallery/beach-bh1.jpg) | ![Alien world](gallery/alien-al4.jpg) |
 | ![Star chart](gallery/starchart-sc1.jpg) | ![Dreamy clouds](gallery/clouds-cl1.jpg) | ![Boho retro sun](gallery/boho-bo3.jpg) |
+| ![Comet over the desert](gallery/comet-co1.jpg) | ![Coral reef](gallery/reef-rf1.jpg) | ![Neon trails](gallery/neon-ne1.jpg) |
+| ![Zen garden](gallery/zen-z2.jpg) | ![Ridgelines](gallery/ridgelines-rl1.jpg) | |
 
 ## How it's made
 
