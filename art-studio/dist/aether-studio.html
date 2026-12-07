@@ -2733,7 +2733,7 @@ void main(){
     fx: { grain: 0.1, vignette: 0 },
     params: [
       P.palette(),
-      P.range('blobs', 'Blooms', 2, 12, 6, 1),
+      P.range('blobs', 'Blooms', 2, 12, 7, 1),
       P.range('size', 'Size', 0.4, 1.6, 1),
       P.range('wet', 'Wetness', 0.3, 1.5, 0.9),
       P.range('layers', 'Layers', 15, 70, 40, 1),
@@ -2744,18 +2744,28 @@ void main(){
       const bg = C.lerp(pal.bg, [250, 247, 240], C.lum(pal.bg) < 0.5 ? 0.94 : 0.5);
       fillBg(ctx, t, bg);
       const inks = pal.inks.filter((c) => C.lum(c) < 0.92);
+      const pool = inks.length ? inks : pal.inks;
+      // a pale wash across the paper first, in two colours, so there is no bare corner
+      const wa = rng.pick(pool), wb = rng.pick(pool);
+      const wg = ctx.createLinearGradient(0, 0, w, h);
+      wg.addColorStop(0, C.rgba(C.lerp(bg, wa, 0.18))); wg.addColorStop(0.55, C.rgba(bg)); wg.addColorStop(1, C.rgba(C.lerp(bg, wb, 0.2)));
+      ctx.fillStyle = wg; ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'multiply';
+      // blooms flow along a gentle diagonal, so the picture has a shape
+      const flip = rng.chance(0.5);
       for (let b = 0; b < p.blobs; b++) {
-        const col = rng.pick(inks.length ? inks : pal.inks);
-        const cx = rng.range(0.1, 0.9) * w, cy = rng.range(0.12, 0.88) * h;
-        const r = u * rng.range(0.12, 0.3) * p.size;
+        const col = pool[b % pool.length];
+        const k = p.blobs === 1 ? 0.5 : b / (p.blobs - 1);
+        const along = 0.1 + 0.8 * k + rng.range(-0.08, 0.08);
+        const cx = along * w, cy = (flip ? 1 - along : along) * h * 0.7 + h * 0.15 + rng.gauss(0, h * 0.12);
+        const r = u * rng.range(0.14, 0.3) * p.size;
         const n = 10;
         let base = [];
         for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const rr = r * rng.range(0.8, 1.2); base.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * rng.range(0.7, 1.1), rng.range(0.6, 1.2)]); }
         base = deform(rng, base, 3, 0.45 * p.wet);
         for (let L = 0; L < p.layers; L++) {
           const shape = deform(rng, base, 3, 0.5 * p.wet);
-          ctx.fillStyle = C.rgba(col, 0.035);
+          ctx.fillStyle = C.rgba(C.lerp(col, [255, 255, 255], 0.15), 0.03);
           ctx.beginPath(); ctx.moveTo(shape[0][0], shape[0][1]);
           for (const pt of shape) ctx.lineTo(pt[0], pt[1]);
           ctx.closePath(); ctx.fill();
