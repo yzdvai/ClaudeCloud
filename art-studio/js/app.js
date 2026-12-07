@@ -720,7 +720,9 @@
     const d = new Date();
     const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     const r = A.rng('potd-' + key);
-    const pool = A.generators.filter((g) => GL_OK || !g.gl);
+    // styles that look good with any seed; a different one each day
+    const reliable = ['nebula', 'galaxy', 'planet', 'blackhole', 'milkyway', 'moon', 'comet', 'alpine', 'aurora', 'ocean', 'layers', 'forest', 'beach', 'cabin', 'clouds', 'underwater', 'reef', 'volcano', 'storm', 'ink', 'blossom', 'city', 'starchart', 'synthwave', 'marble', 'fractal', 'bokeh', 'warp', 'geode', 'mandala', 'boho', 'dunes', 'hills'];
+    const pool = reliable.map((id) => A.byId(id)).filter((g) => g && (GL_OK || !g.gl));
     const g = r.pick(pool);
     return { gen: g, seed: 'day' + key.replace(/-/g, ''), params: {} };
   }
