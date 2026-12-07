@@ -225,13 +225,13 @@ void main(){
   fragColor = vec4(r / 255., g / 255., b / 255., 1.);
 }`;
   const PROBE_D = [0, 40, 80, 150, 250, 400, 650, 1000, 1600, 2500, 4000, 6000];
-  async function probeTerrain(cands, rough) {
+  async function probeTerrain(cands, rough, mode = 0) {
     const K = cands.length;
     const c = document.createElement('canvas'); c.width = K; c.height = 12;
     const x = c.getContext('2d', { willReadFrequently: true });
     const flat = new Float32Array(72);
     cands.forEach((q, i) => { flat[i * 3] = q.x; flat[i * 3 + 1] = q.z; flat[i * 3 + 2] = q.yaw; });
-    await A.shade(x, PROBE_FS, { uMode: 0, uRough: rough, uCand: flat }, { tile: 64, cancelled: () => false, progress: () => {}, yield: async () => {} });
+    await A.shade(x, PROBE_FS, { uMode: mode, uRough: rough, uCand: flat }, { tile: 64, cancelled: () => false, progress: () => {}, yield: async () => {} });
     const d = x.getImageData(0, 0, K, 12).data;
     return cands.map((q, i) => PROBE_D.map((_, j) => { const k = ((11 - j) * K + i) * 4; return ((d[k] * 65536 + d[k + 1] * 256 + d[k + 2]) / 16777215) * 1600 - 800; }));
   }
@@ -336,13 +336,34 @@ void main(){
       const sand = sands[rng.or(p.sand, rng.pick(Object.keys(sands)), p.sand)];
       // dunes run across the world vector (0.94, 0.34): light them across the crests, look along them
       const azG = Math.atan2(0.94, 0.34);
-      const sunAz = azG + (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.45, 0.45);
-      const yaw = azG + Math.PI / 2 + rng.sign() * rng.range(0.25, 0.9) + (rng.chance(0.5) ? Math.PI : 0);
+      const flipSide = rng.chance(0.5); // keep the random sequence stable
+      const sunAz = azG + Math.PI + rng.range(-0.45, 0.45); // light the long windward slopes; slip faces fall into shadow
+      const camH = 25 + p.height * 90;
+      // try 24 viewpoints; keep the one that sees the most dune relief without a dune blocking the lens
+      const cands = [];
+      // look downwind (toward the slip faces' backs) so the sunlit windward slopes face the camera
+      for (let i = 0; i < 24; i++) cands.push({ x: rng.range(-3000, 3000), z: rng.range(-3000, 3000), yaw: azG + rng.sign() * (Math.PI / 2 - rng.range(0.3, 1.0)) });
+      let best = cands[0];
+      try {
+        const hs = await probeTerrain(cands, 1, 1);
+        let bs = -1e9;
+        hs.forEach((hh, i) => {
+          const camY = hh[0] + camH;
+          let relief = 0, block = 0;
+          for (let j = 2; j < 10; j++) relief += Math.abs(hh[j] - hh[j - 1]);
+          for (let j = 1; j < 7; j++) { const a = Math.atan2(hh[j] - camY, PROBE_D[j]); if (a > -0.04) block += (a + 0.04) * 120; }
+          // standing on a crest gives the best view down the dune field
+          relief += Math.max(0, hh[0] - (hh[1] + hh[2]) / 2) * 0.5;
+          const sc = relief - block + rng.random() * 2;
+          if (sc > bs) { bs = sc; best = cands[i]; }
+        });
+      } catch (e) { console.warn('dune probe failed', e); }
+      const yaw = best.yaw;
       await t.shade(TERRAIN_FS, {
         uMode: 1, uSun: sunVec(Math.min(tm.el, 0.22) + 0.04, sunAz), uSunCol: f(tm.sun), uSkyTop: f(tm.top), uSkyHor: f(tm.hor), uFogCol: f(tm.fog),
         uRock: f('#7a5236'), uRock2: f('#8a6040'), uGrass: f('#6b6b3a'), uSand: f(sand), uWaterCol: f('#224'),
-        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uCloudSea: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: 12 + p.height * 70,
-        uYaw: yaw, uPitch: rng.range(-0.16, -0.07), uRough: 1, uExposure: tm.exp * 0.95, uCamXZ: [rng.range(-3000, 3000), rng.range(-3000, 3000)], uFocal: rng.range(1.4, 2),
+        uSnow: 1e4, uGrassAmt: 0, uWaterH: -1000, uCloudSea: -1000, uClouds: p.clouds, uHaze: p.haze * 0.7, uCamH: camH,
+        uYaw: yaw, uPitch: rng.range(-0.16, -0.07), uRough: 1, uExposure: tm.exp * 0.95, uCamXZ: [best.x, best.z], uFocal: rng.range(1.4, 2),
       }, { tile: 384 });
     },
   });
