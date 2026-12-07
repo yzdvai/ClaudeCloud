@@ -67,7 +67,15 @@
     minimal: ['boho', 'ridgelines', 'layers', 'aura'], minimalist: ['boho', 'ridgelines', 'layers', 'aura'], simple: ['aura', 'boho', 'layers'], elegant: ['marble', 'silk', 'ink', 'starchart'],
     abstract: ['aura', 'marble', 'flow', 'blobs', 'silk', 'fractal'], neon: ['neon', 'synthwave', 'city'], cyberpunk: ['city', 'neon', 'synthwave'], glow: ['neon', 'bokeh'], geometric: ['bauhaus', 'lowpoly', 'patterns', 'mandala'], futuristic: ['warp', 'neon', 'synthwave', 'blobs'],
     nature: ['alpine', 'forest', 'layers', 'ocean', 'hills'], landscape: ['alpine', 'layers', 'hills', 'dunes'], scenery: ['alpine', 'layers', 'ocean'],
-    white: ['clouds', 'marble', 'ink'], 'black-and-white': ['ink', 'ridgelines', 'topo'], monochrome: ['ink', 'ridgelines', 'topo'],
+    white: ['clouds', 'marble', 'ink'],
+    waterfall: ['alpine', 'forest', 'layers'], river: ['alpine', 'hills', 'city'], lake: ['alpine', 'aurora', 'layers'],
+    autumn: ['forest', 'hills', 'alpine'], fall: ['forest', 'hills'], leaves: ['forest', 'hills'], spring: ['blossom', 'fields', 'hills'], summer: ['beach', 'fields', 'ocean'], winter: ['cabin', 'alpine', 'aurora'],
+    sunset: ['ocean', 'beach', 'layers', 'dunes', 'alpine'], sunrise: ['alpine', 'ocean', 'layers'], dusk: ['layers', 'ocean', 'comet'], dawn: ['alpine', 'layers'],
+    butterfly: ['blossom', 'fields'], butterflies: ['blossom', 'fields'], garden: ['fields', 'blossom', 'zen'], snowflakes: ['cabin'], snowfall: ['cabin'],
+    bamboo: ['ink', 'zen', 'forest'], jellyfish: ['underwater', 'reef'], fish: ['reef', 'underwater'], whale: ['underwater'], island: ['beach'], tropical: ['beach', 'reef'], paradise: ['beach', 'reef'],
+    aesthetic: ['aura', 'clouds', 'boho', 'blossom'], vibes: ['synthwave', 'boho', 'aura'], lofi: ['rain', 'city', 'cabin'], 'lo-fi': ['rain', 'city', 'cabin'], chill: ['rain', 'clouds', 'zen'],
+    amoled: ['blackhole', 'ridgelines', 'neon'], oled: ['blackhole', 'neon'], hearts: ['bokeh', 'blossom'], love: ['blossom', 'bokeh', 'aura'], romantic: ['blossom', 'bokeh'],
+    castle: ['layers', 'ink'], fantasy: ['alien', 'aurora', 'nebula'], magical: ['aurora', 'bokeh', 'nebula'], mystical: ['forest', 'ink', 'nebula'], epic: ['alpine', 'storm', 'volcano'], 'black-and-white': ['ink', 'ridgelines', 'topo'], monochrome: ['ink', 'ridgelines', 'topo'],
   };
   const SYN = {
     pink: ['rose', 'sakura', 'pink', 'candy', 'peach', 'orchid', 'rose quartz'],
