@@ -38,8 +38,8 @@
       for (let i = 0; i < count; i++) {
         let x = rng.range(-0.05, 1.05) * w, y = rng.range(-0.05, 1.05) * h;
         const col = rng.pick(colors);
-        const alpha = { silk: 0.22, ribbons: 0.9, dots: 0.85, ink: 0.5 }[p.style] * rng.range(0.5, 1);
-        const lw = { silk: 0.0009, ribbons: 0.006, dots: 0.002, ink: 0.0016 }[p.style] * u * rng.range(0.6, 1.6);
+        const alpha = { silk: p.dark ? 0.22 : 0.32, ribbons: 0.9, dots: 0.85, ink: 0.55 }[p.style] * rng.range(0.5, 1);
+        const lw = { silk: p.dark ? 0.0009 : 0.0012, ribbons: 0.006, dots: 0.002, ink: 0.0016 }[p.style] * u * rng.range(0.6, 1.6);
         const len = Math.round(steps * rng.range(0.4, 1));
         if (p.style === 'dots') {
           ctx.fillStyle = C.rgba(col, alpha);
