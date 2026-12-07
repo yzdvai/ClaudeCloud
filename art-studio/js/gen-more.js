@@ -1303,3 +1303,96 @@ void main(){
     },
   });
 })();
+
+/* ============================ COMET ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const TAU = Math.PI * 2;
+  const DUSKS = {
+    'Twilight': { top: '#030616', mid: '#16254f', low: '#e0875a', land: '#05070d' },
+    'Deep night': { top: '#010208', mid: '#0a1228', low: '#24365e', land: '#020306' },
+    'Desert dusk': { top: '#06051a', mid: '#3a2350', low: '#f09a5a', land: '#120806' },
+    'Arctic': { top: '#020812', mid: '#0c2a3a', low: '#4fa0a0', land: '#03080c' },
+  };
+  A.register({
+    animated: true,
+    id: 'comet', name: 'Comet', category: 'Space', blurb: 'A great comet over the evening horizon',
+    fx: { grain: 0.15, vignette: 0.3, glow: 0.3 },
+    params: [
+      P.select('look', 'Sky', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(DUSKS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('tail', 'Tail length', 0.4, 1.6, 1),
+      P.range('bright', 'Brightness', 0.4, 1.6, 1),
+      P.range('stars', 'Stars', 0, 2, 1),
+      P.toggle('lake', 'Lake reflection', true),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u } = t;
+      const sky = DUSKS[rng.or(p.look, rng.pick(Object.keys(DUSKS)), p.look)];
+      const top = C.hex(sky.top), mid = C.hex(sky.mid), low = C.hex(sky.low), land = C.hex(sky.land);
+      const hy = h * rng.range(0.7, 0.78);
+      ctx.fillStyle = A.draw.vgrad(ctx, 0, hy, [[0, C.rgba(top)], [0.65, C.rgba(mid)], [1, C.rgba(low)]]);
+      ctx.fillRect(0, 0, w, hy + 1);
+      // stars, fading toward the bright horizon
+      for (let i = 0; i < 900 * p.stars * t.aspect; i++) {
+        const y = Math.pow(rng.random(), 1.3) * hy;
+        const a = (1 - y / hy) * rng.range(0.2, 1);
+        ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(rng.random() * w, y, u * 0.0008 * (0.5 + Math.pow(rng.random(), 6) * 3), 0, TAU); ctx.fill();
+      }
+      // the comet: head low in the sky, tails pointing away from the (set) sun, i.e. upward
+      const hx = w * rng.range(0.3, 0.7), hyC = hy - h * rng.range(0.12, 0.25);
+      const ang = -Math.PI / 2 + rng.range(-0.55, 0.55);           // tail direction
+      const L = u * 0.75 * p.tail;
+      const curve = rng.sign() * rng.range(0.12, 0.3);
+      const wobble = Math.sin(t.time * 0.3) * 0.01;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      // dust tail: broad, curved, golden-white, made of many faint strands
+      const strands = 160;
+      for (let i = 0; i < strands; i++) {
+        const spread = rng.gauss(0, 0.07);
+        const len = L * rng.range(0.55, 1);
+        const a0 = ang + spread;
+        ctx.strokeStyle = C.rgba(C.lerp([255, 236, 200], [255, 255, 255], rng.random() * 0.5), 0.018 * p.bright);
+        ctx.lineWidth = u * rng.range(0.004, 0.02);
+        ctx.beginPath(); ctx.moveTo(hx, hyC);
+        const cx = hx + Math.cos(a0) * len * 0.5 + Math.cos(a0 + Math.PI / 2) * len * (curve + wobble);
+        const cy = hyC + Math.sin(a0) * len * 0.5 + Math.sin(a0 + Math.PI / 2) * len * (curve + wobble);
+        ctx.quadraticCurveTo(cx, cy, hx + Math.cos(a0 + curve * 0.9) * len, hyC + Math.sin(a0 + curve * 0.9) * len);
+        ctx.stroke();
+      }
+      // ion tail: straight, narrow, blue, with faint streamers
+      for (let i = 0; i < 40; i++) {
+        const a0 = ang + rng.gauss(0, 0.012), len = L * rng.range(0.7, 1.25);
+        const g = ctx.createLinearGradient(hx, hyC, hx + Math.cos(a0) * len, hyC + Math.sin(a0) * len);
+        g.addColorStop(0, C.rgba([150, 200, 255], 0.09 * p.bright)); g.addColorStop(1, C.rgba([80, 140, 255], 0));
+        ctx.strokeStyle = g; ctx.lineWidth = u * rng.range(0.001, 0.005);
+        ctx.beginPath(); ctx.moveTo(hx, hyC); ctx.lineTo(hx + Math.cos(a0) * len, hyC + Math.sin(a0) * len); ctx.stroke();
+      }
+      // coma and nucleus
+      let g = ctx.createRadialGradient(hx, hyC, 0, hx, hyC, u * 0.05);
+      g.addColorStop(0, C.rgba([255, 255, 255], 0.95 * Math.min(1, p.bright))); g.addColorStop(0.15, C.rgba([200, 255, 230], 0.5 * p.bright)); g.addColorStop(1, C.rgba([120, 200, 255], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hyC, u * 0.05, 0, TAU); ctx.fill();
+      ctx.restore();
+      // horizon glow
+      const hg = ctx.createLinearGradient(0, hy - h * 0.2, 0, hy);
+      hg.addColorStop(0, C.rgba(low, 0)); hg.addColorStop(1, C.rgba(low, 0.35));
+      ctx.fillStyle = hg; ctx.fillRect(0, hy - h * 0.2, w, h * 0.2);
+      // land: hills with a few trees, and an optional lake mirroring the sky
+      const ridge = A.ridge(t, hy, u * 0.05, 0.7);
+      ctx.fillStyle = C.rgba(land);
+      ctx.beginPath(); A.draw.smoothPath(ctx, ridge, false); ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 25 * t.aspect; i++) { const idx = rng.int(0, ridge.length - 1); A.draw.pine(ctx, ridge[idx][0], ridge[idx][1] + 2, u * rng.range(0.02, 0.06), C.rgba(land)); }
+      if (p.lake) {
+        const wl = hy + (h - hy) * 0.3, lh = h - wl;
+        ctx.save(); ctx.beginPath(); ctx.rect(0, wl, w, lh); ctx.clip();
+        ctx.translate(0, wl * 2); ctx.scale(1, -1); ctx.globalAlpha = 0.5;
+        ctx.drawImage(ctx.canvas, 0, wl - lh, w, lh, 0, wl - lh, w, lh);
+        ctx.restore();
+        ctx.fillStyle = C.rgba(land, 0.45); ctx.fillRect(0, wl, w, lh);
+        ctx.strokeStyle = C.rgba(low, 0.12); ctx.lineWidth = Math.max(1, u * 0.0012);
+        for (let i = 0; i < 70; i++) { const y = wl + Math.pow(rng.random(), 1.5) * lh, x = rng.random() * w, l = u * rng.range(0.02, 0.1); ctx.beginPath(); ctx.moveTo(x - l / 2, y); ctx.lineTo(x + l / 2, y); ctx.stroke(); }
+      }
+    },
+  });
+})();

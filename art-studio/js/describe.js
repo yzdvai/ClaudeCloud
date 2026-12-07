@@ -45,6 +45,7 @@
     boho: 'boho bohemian retro 70s seventies rainbow arches arch groovy earthy minimalist terracotta',
     clouds: 'clouds cloudy cloudscape sky dreamy pastel-sky cotton-candy heaven fluffy',
     alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
+    comet: 'comet comets shooting-star meteor tail halley',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',
