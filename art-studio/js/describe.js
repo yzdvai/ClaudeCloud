@@ -46,6 +46,7 @@
     clouds: 'clouds cloudy cloudscape sky dreamy pastel-sky cotton-candy heaven fluffy',
     alien: 'alien alien-world exoplanet sci-fi scifi other-world extraterrestrial twin-suns',
     comet: 'comet comets shooting-star meteor tail halley',
+    neon: 'neon light-trails light-painting long-exposure glowing-lines laser lasers cyberpunk',
     warp: 'hyperspace warp light-speed lightspeed speed tunnel star-streaks',
     rain: 'rain rainy raindrops drops window glass wet',
     underwater: 'underwater undersea reef fish diving sea-floor',

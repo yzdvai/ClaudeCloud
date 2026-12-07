@@ -1396,3 +1396,75 @@ void main(){
     },
   });
 })();
+
+/* ============================ NEON LIGHT TRAILS ============================ */
+(function () {
+  'use strict';
+  const A = window.Aether, P = A.P, C = A.color;
+  const NEONS = {
+    'Cyberpunk': ['#07060f', '#ff2bd6', '#00f0ff', '#8a5cff'],
+    'Sunset': ['#0d0608', '#ff6a3d', '#ffb000', '#ff2d6f'],
+    'Aqua': ['#020a0e', '#00ffd5', '#3a8bff', '#b6ff5c'],
+    'Fire & ice': ['#06070c', '#ff4d2d', '#4dc9ff', '#ffffff'],
+    'Vapor': ['#0b0718', '#ff71ce', '#01cdfe', '#b967ff'],
+  };
+  A.register({
+    animated: true,
+    id: 'neon', name: 'Neon Trails', category: 'Abstract', blurb: 'Ribbons of light in a long exposure',
+    fx: { grain: 0.1, vignette: 0.3, glow: 0.6 },
+    params: [
+      P.select('look', 'Colors', [{ value: 'auto', label: 'Surprise me' }].concat(Object.keys(NEONS).map((k) => ({ value: k, label: k }))), 'auto'),
+      P.range('trails', 'Trails', 2, 30, 9, 1),
+      P.range('swirl', 'Swirl', 0.2, 2, 1),
+      P.range('width', 'Thickness', 0.3, 2, 1),
+    ],
+    async render(ctx, t, p) {
+      const { rng, w, h, u, noise } = t;
+      const pal = NEONS[rng.or(p.look, rng.pick(Object.keys(NEONS)), p.look)].map(C.hex);
+      const bg = pal[0], cols = pal.slice(1);
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+      g.addColorStop(0, C.rgba(C.lerp(bg, cols[0], 0.08))); g.addColorStop(1, C.rgba(bg));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const off = rng.range(0, 99), ph = t.time * 0.15;
+      for (let i = 0; i < p.trails; i++) {
+        const col = rng.pick(cols);
+        // each trail: a smooth path steered by slowly varying noise
+        let x = rng.range(-0.1, 1.1) * w, y = rng.range(-0.1, 1.1) * h;
+        let a = rng.range(0, Math.PI * 2);
+        const pts = [];
+        const steps = 320;
+        const sp = u * 0.006;
+        for (let s = 0; s < steps; s++) {
+          a += noise.n2(x / u * 0.9 * p.swirl + off, y / u * 0.9 * p.swirl + i * 0.37 + ph) * 0.09 * p.swirl;
+          x += Math.cos(a) * sp; y += Math.sin(a) * sp;
+          pts.push([x, y]);
+        }
+        const width = u * rng.range(0.0015, 0.005) * p.width;
+        // a bundle of parallel strands that fan in and out along the path
+        const nStr = rng.int(1, 6);
+        const spread = u * rng.range(0.004, 0.012);
+        const c2 = rng.pick(cols);
+        for (let sI = 0; sI < nStr; sI++) {
+          const o = nStr === 1 ? 0 : sI / (nStr - 1) - 0.5;
+          const sc = C.lerp(col, c2, nStr === 1 ? 0 : sI / (nStr - 1));
+          const sp2 = pts.map(([qx, qy], k) => {
+            const [nx, ny] = pts[Math.min(k + 1, pts.length - 1)], [bx, by] = pts[Math.max(k - 1, 0)];
+            const dx = nx - bx, dy = ny - by, dl = Math.hypot(dx, dy) || 1;
+            const fan = spread * (0.4 + 0.6 * Math.sin((k / pts.length) * Math.PI * rng.range(1, 1.01) + i));
+            return [qx - (dy / dl) * o * fan * nStr, qy + (dx / dl) * o * fan * nStr];
+          });
+          for (const [wm, al] of [[10, 0.025], [5, 0.05], [2.2, 0.16], [1, 0.55]]) {
+            ctx.strokeStyle = C.rgba(sc, al); ctx.lineWidth = width * wm;
+            ctx.beginPath(); sp2.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = width * 0.35;
+          ctx.beginPath(); sp2.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
+        }
+        if (i % 4 === 0) await t.job.yield();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  });
+})();
